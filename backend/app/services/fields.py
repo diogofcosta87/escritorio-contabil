@@ -41,7 +41,7 @@ def extract_fields(text: str, tipo: str | None = None) -> dict:
     # 1) rotulo -> valor na mesma linha
     for line in lines:
         for pat, key in _LABEL:
-            m = re.match(pat + r'\s*[:\-–]?\s*(.+)', line, re.I)
+            m = re.match(r'(?:' + pat + r')\s*[:\-–]?\s*(.+)', line, re.I)
             if m:
                 val = m.groups()[-1] if m.groups() else None
                 if val and val.strip():
