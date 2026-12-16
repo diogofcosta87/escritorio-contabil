@@ -749,7 +749,7 @@ async function loadLog(){
     $('#log-sub').textContent = ev.length + ' evento(s)';
     if (!ev.length){ $('#log-list').innerHTML = '<div class="empty"><b>Sem eventos</b></div>'; return; }
     $('#log-list').innerHTML = '<table><thead><tr><th>Quando</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr></thead><tbody>' +
-      ev.map(e=>`<tr><td>${(e.created_at||'').slice(0,16).replace('T',' ')}</td><td><span class="badge b-auto">${e.acao||'—'}</span></td><td>${e.entidade||'—'}</td><td class="muted">${(e.detalhe||'').slice(0,80)||'—'}</td></tr>`).join('') + '</tbody></table>';
+      ev.map(e=>`<tr><td>${fmtLog(e.created_at)}</td><td><span class="badge b-auto">${e.acao||'—'}</span></td><td>${e.entidade||'—'}</td><td class="muted">${(e.detalhe||'').slice(0,80)||'—'}</td></tr>`).join('') + '</tbody></table>';
   } catch(e){ $('#log-list').innerHTML = '<div class="empty"><b>Erro</b>' + e.message + '</div>'; }
 }
 
@@ -825,6 +825,14 @@ function loadFundacao(){
   renderLinhas('modelos-list', MODELOS);
 }
 
+function fmtLog(iso){
+  if(!iso) return '—';
+  var d = new Date(iso);
+  if(isNaN(d.getTime())) return iso;
+  var t = new Date(d.getTime() - 3*3600*1000); // GMT-3
+  function z(n){ return String(n).padStart(2,'0'); }
+  return z(t.getUTCDate())+'/'+z(t.getUTCMonth()+1)+'/'+t.getUTCFullYear()+' '+z(t.getUTCHours())+':'+z(t.getUTCMinutes());
+}
 // Boot
 guard();
 if (token) loadDashboard();
