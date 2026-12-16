@@ -517,7 +517,7 @@ async function loadDashboard(){
       $('#obrig-list').innerHTML = '<div class="empty"><span class="ic">🗂</span><b>Nada por aqui ainda</b>Cadastre um cliente e crie sua primeira obrigação para começar.<div class="hint">Use "+ Nova obrigação" quando pronto.</div></div>';
     } else {
       $('#obrig-list').innerHTML = '<table><thead><tr><th>Tipo</th><th>Descrição</th><th>Vencimento</th><th>Status</th></tr></thead><tbody>'+
-        obrig.map(x=>`<tr><td>${x.tipo||'—'}</td><td>${x.descricao||'—'}</td><td>${x.data_vencimento||'—'}</td><td><span class="badge b-hum">${x.status||'—'}</span></td></tr>`).join('')+'</tbody></table>';
+        obrig.map(x=>`<tr><td>${x.tipo||'—'}</td><td>${x.descricao||'—'}</td><td>${fmtDate(x.data_vencimento)}</td><td><span class="badge b-hum">${x.status||'—'}</span></td></tr>`).join('')+'</tbody></table>';
     }
   } catch(e){
     $('#kpi-api').textContent = 'Erro';
@@ -537,7 +537,7 @@ async function loadObrigacoes(){
         <td>${x.cliente_nome||'—'}</td>
         <td>${x.tipo||'—'}</td>
         <td>${x.descricao||'—'}</td>
-        <td>${x.data_vencimento||'—'}</td>
+        <td>${fmtDate(x.data_vencimento)}</td>
         <td>${x.valor!=null?'R$ '+Number(x.valor).toFixed(2):'—'}</td>
         <td><span class="badge ${x.status==='CONCLUIDO'?'b-auto':(x.status==='CANCELADO'?'b-err':'b-hum')}">${x.status||'—'}</span></td>
         <td><button class="btn-ghost" style="padding:4px 8px" onclick="concluirObrig('${x.id}',this)">Concluir</button> <button class="btn-ghost" style="padding:4px 8px;color:#f66" onclick="excluirObrig('${x.id}',this)">Excluir</button></td>
@@ -692,8 +692,8 @@ function abrirDetalhe(c){
   g('cd-cep').textContent = c.cep||'—';
   g('cd-end').textContent = [c.logradouro,c.numero,c.complemento,c.bairro].filter(Boolean).join(', ')||'—';
   g('cd-cidade').textContent = [c.cidade,c.uf].filter(Boolean).join('/')||'—';
-  g('cd-abertura').textContent = c.data_abertura||'—';
-  g('cd-inicio').textContent = c.data_inicio_atividades||'—';
+  g('cd-abertura').textContent = fmtDate(c.data_abertura);
+  g('cd-inicio').textContent = fmtDate(c.data_inicio_atividades);
   g('cd-vencdia').textContent = c.vencimento_honorario_dia!=null?c.vencimento_honorario_dia:'—';
   g('cd-honorario').textContent = c.valor_honorario_mensal!=null?'R$ '+Number(c.valor_honorario_mensal).toFixed(2):'—';
   g('cd-obs').textContent = c.observacoes||'—';
@@ -720,7 +720,7 @@ async function loadFinanceiro(){
     $('#cob-sub').textContent = l.length + ' conta(s)';
     if (!l.length){ $('#cob-list').innerHTML = '<div class="empty"><b>Nenhuma conta</b>Lance a primeira.</div>'; return; }
     $('#cob-list').innerHTML = '<table><thead><tr><th>Descrição</th><th>Cliente</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
-      l.map(x=>`<tr><td>${x.descricao||'—'}</td><td>${x.cliente_nome||'—'}</td><td>${(x.data_vencimento||'').slice(0,10)}</td><td>R$ ${Number(x.valor||0).toFixed(2)}</td><td><span class="badge ${x.status==='PAGO'?'b-ok':'b-auto'}">${x.status||'—'}</span></td><td>${x.status==='PAGO'?'—':'<button class="btn-ghost link-btn" data-id="'+x.id+'">Pagar</button>'}</td></tr>`).join('') + '</tbody></table>';
+      l.map(x=>`<tr><td>${x.descricao||'—'}</td><td>${x.cliente_nome||'—'}</td><td>${fmtDate(x.data_vencimento)}</td><td>R$ ${Number(x.valor||0).toFixed(2)}</td><td><span class="badge ${x.status==='PAGO'?'b-ok':'b-auto'}">${x.status||'—'}</span></td><td>${x.status==='PAGO'?'—':'<button class="btn-ghost link-btn" data-id="'+x.id+'">Pagar</button>'}</td></tr>`).join('') + '</tbody></table>';
     l.filter(x=>x.status!=='PAGO').forEach(function(x){
       document.querySelectorAll('#cob-list [data-id="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
         if(!confirm('Marcar como pago?')) return;
@@ -765,7 +765,7 @@ async function loadPagamentos(){
     $('#pg-sub').textContent = l.length + ' conta(s)';
     if (!l.length){ $('#pg-list').innerHTML = '<div class="empty"><b>Nenhuma conta a pagar</b></div>'; return; }
     $('#pg-list').innerHTML = '<table><thead><tr><th>Descrição</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
-      l.map(x=>`<tr><td>${x.descricao||'—'}</td><td>${(x.data_vencimento||'').slice(0,10)}</td><td>R$ ${Number(x.valor||0).toFixed(2)}</td><td><span class="badge ${x.status==='PAGO'?'b-ok':'b-auto'}">${x.status||'—'}</span></td><td>${x.status==='PAGO'?'—':'<button class="btn-ghost link-btn" data-id="'+x.id+'">Pagar</button>'}</td></tr>`).join('') + '</tbody></table>';
+      l.map(x=>`<tr><td>${x.descricao||'—'}</td><td>${fmtDate(x.data_vencimento)}</td><td>R$ ${Number(x.valor||0).toFixed(2)}</td><td><span class="badge ${x.status==='PAGO'?'b-ok':'b-auto'}">${x.status||'—'}</span></td><td>${x.status==='PAGO'?'—':'<button class="btn-ghost link-btn" data-id="'+x.id+'">Pagar</button>'}</td></tr>`).join('') + '</tbody></table>';
     l.filter(x=>x.status!=='PAGO').forEach(function(x){
       document.querySelectorAll('#pg-list [data-id="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
         if(!confirm('Marcar como pago?')) return;
@@ -832,6 +832,13 @@ function fmtLog(iso){
   var t = new Date(d.getTime() - 3*3600*1000); // GMT-3
   function z(n){ return String(n).padStart(2,'0'); }
   return z(t.getUTCDate())+'/'+z(t.getUTCMonth()+1)+'/'+t.getUTCFullYear()+' '+z(t.getUTCHours())+':'+z(t.getUTCMinutes());
+}
+function fmtDate(v){
+  if(!v) return '—';
+  var s=String(v).slice(0,10);
+  var p=s.split('-');
+  if(p.length===3 && p[0].length===4) return p[2]+'/'+p[1]+'/'+p[0];
+  return s;
 }
 // Boot
 guard();
