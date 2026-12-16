@@ -1,0 +1,170 @@
+services:
+  # SQL Server 2022 Developer Edition
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: escritorio-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      SA_PASSWORD: "YourStrong@Passw0rd"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "YourStrong@Passw0rd" -Q "SELECT 1" || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - escritorio-net
+
+  # Redis para Celery broker/result backend
+  redis:
+    image: redis:7-alpine
+    container_name: escritorio-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: redis-cli ping || exit 1
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - escritorio-net
+
+  # ChromaDB para embeddings/vetor
+  chroma:
+    image: chromadb/chroma:0.5.0
+    container_name: escritorio-chroma
+    ports:
+      - "8001:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+    environment:
+      - CHROMA_SERVER_HOST=0.0.0.0
+      - CHROMA_SERVER_HTTP_PORT=8000
+      - ANONYMIZED_TELEMETRY=False
+    healthcheck:
+      test: curl -f http://localhost:8000/api/v1/heartbeat || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - escritorio-net
+
+  # API FastAPI
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: escritorio-api
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./:/app
+      - ./uploads:/app/uploads
+    environment:
+      - DEBUG=true
+      - DB_SERVER=sqlserver
+      - DB_NAME=escritorio_contabil
+      - DB_USER=sa
+      - DB_PASSWORD=YourStrong@Passw0rd
+      - REDIS_HOST=redis
+      - CHROMA_HOST=chroma
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+    networks:
+      - escritorio-net
+
+  # Celery Worker - processamento de documentos
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: escritorio-worker
+    command: celery -A app.workers.document_processor.celery_app worker --loglevel=info --concurrency=2 -Q default,documents
+    volumes:
+      - ./:/app
+      - ./uploads:/app/uploads
+    environment:
+      - DEBUG=true
+      - DB_SERVER=sqlserver
+      - DB_NAME=escritorio_contabil
+      - DB_USER=sa
+      - DB_PASSWORD=YourStrong@Passw0rd
+      - REDIS_HOST=redis
+      - CHROMA_HOST=chroma
+      - OCR_USE_GPU=false
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      chroma:
+        condition: service_healthy
+    networks:
+      - escritorio-net
+
+  # Celery Beat - tarefas agendadas
+  beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: escritorio-beat
+    command: celery -A app.workers.document_processor.celery_app beat --loglevel=info --scheduler celery.beat.PersistentScheduler
+    volumes:
+      - ./:/app
+      - celery_beat_data:/app/celerybeat-schedule
+    environment:
+      - DEBUG=true
+      - DB_SERVER=sqlserver
+      - DB_NAME=escritorio_contabil
+      - DB_USER=sa
+      - DB_PASSWORD=YourStrong@Passw0rd
+      - REDIS_HOST=redis
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - escritorio-net
+
+  # Flower - monitoramento Celery (opcional) - usa imagem leve
+  flower:
+    image: mher/flower:2.0.1
+    container_name: escritorio-flower
+    command: celery -A app.workers.document_processor.celery_app flower --port=5555 --basic_auth=admin:admin --url_prefix=flower
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - FLOWER_BASIC_AUTH=admin:admin
+    depends_on:
+      - redis
+    networks:
+      - escritorio-net
+
+volumes:
+  sqlserver_data:
+  redis_data:
+  chroma_data:
+  celery_beat_data:
+
+networks:
+  escritorio-net:
+    driver: bridge
