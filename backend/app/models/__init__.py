@@ -2,7 +2,9 @@
 
 from app.models.cliente import Cliente
 from app.models.obrigacao import Obrigacao
+from app.models.cobranca import Cobranca
+from app.models.evento import Evento
 from app.models.integracao_ia import IntegracaoIA
 from app.models.usuario import Usuario
 
-__all__ = ["Usuario", "Cliente", "Obrigacao", "IntegracaoIA"]
+__all__ = ["Usuario", "Cliente", "Obrigacao", "Cobranca", "Evento", "IntegracaoIA"]
