@@ -136,6 +136,12 @@
   .check{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;margin:2px 0 14px;color:#3a423d;line-height:1.45}
   .check input{margin-top:3px;flex:none}
   .ia-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  /* ===== v4: detalhe de cliente ===== */
+  .link{background:none;border:0;color:var(--green);font-weight:650;padding:0;cursor:pointer;text-align:left}
+  .link:hover{text-decoration:underline}
+  .detalhe-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .det-grid .field{margin-bottom:10px}
+  .det-grid .field > div{padding:6px 0;color:#2b312c}
 </style>
 </head>
 <body>
@@ -311,6 +317,33 @@
       <div class="field"><label>Observações</label><input name="observacoes"></div>
     </form>
     <div class="foot"><button class="btn-ghost" id="obrig-cancel" type="button">Cancelar</button><button class="btn" id="obrig-save" type="button">Salvar</button></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="cliente-detalhe">
+  <div class="modal-card">
+    <div class="head"><h3>Detalhes do cliente</h3><button class="logout" id="cliente-det-close" type="button">✕</button></div>
+    <div class="body">
+      <div class="detalhe-head"><span id="cd-status" class="badge b-auto">—</span><b id="cd-razao">—</b><span class="muted" id="cd-cnpj"></span></div>
+      <div class="grid2 det-grid">
+        <div class="field"><label>Nome fantasia</label><div id="cd-fantasia">—</div></div>
+        <div class="field"><label>E-mail</label><div id="cd-email">—</div></div>
+        <div class="field"><label>Telefone</label><div id="cd-telefone">—</div></div>
+        <div class="field"><label>Celular</label><div id="cd-celular">—</div></div>
+        <div class="field"><label>Inscrição estadual</label><div id="cd-ie">—</div></div>
+        <div class="field"><label>Inscrição municipal</label><div id="cd-im">—</div></div>
+        <div class="field"><label>Regime tributário</label><div id="cd-regime">—</div></div>
+        <div class="field"><label>CEP</label><div id="cd-cep">—</div></div>
+        <div class="field"><label>Endereço</label><div id="cd-end">—</div></div>
+        <div class="field"><label>Cidade/UF</label><div id="cd-cidade">—</div></div>
+        <div class="field"><label>Abertura</label><div id="cd-abertura">—</div></div>
+        <div class="field"><label>Início atividades</label><div id="cd-inicio">—</div></div>
+        <div class="field"><label>Vencimento dia</label><div id="cd-vencdia">—</div></div>
+        <div class="field"><label>Honorário mensal</label><div id="cd-honorario">—</div></div>
+      </div>
+      <div class="field"><label>Observações</label><div id="cd-obs">—</div></div>
+    </div>
+    <div class="foot"><button class="btn-ghost" id="cliente-det-cancel" type="button">Fechar</button></div>
   </div>
 </div>
 
@@ -509,8 +542,11 @@ async function loadClientes(){
     const arr = Array.isArray(c) ? c : (c.clientes || []);
     $('#clientes-sub').textContent = arr.length+' cliente(s)';
     if (!arr.length){ $('#clientes-list').innerHTML = '<div class="empty"><span class="ic">👥</span><b>Nenhum cliente</b>Cadastre o primeiro cliente para começar.<div class="hint">Use "+ Novo cliente" acima.</div></div>'; return; }
-    $('#clientes-list').innerHTML = '<table><thead><tr><th>Razão social</th><th>CNPJ</th><th>Status</th></tr></thead><tbody>'+
-      arr.map(x=>`<tr><td>${x.razao_social||'—'}</td><td>${x.cnpj||'—'}</td><td><span class="badge b-auto">${x.status||'—'}</span></td></tr>`).join('')+'</tbody></table>';
+    $('#clientes-list').innerHTML = '<table><thead><tr><th>Razão social</th><th>CNPJ</th><th>Cidade/UF</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+
+      arr.map(x=>`<tr><td><button class="link" data-id="${x.id}">${x.razao_social||'—'}</button></td><td>${x.cnpj||'—'}</td><td>${[x.cidade,x.uf].filter(Boolean).join('/')||'—'}</td><td><span class="badge b-auto">${x.status||'—'}</span></td><td><button class="btn-ghost link-btn" data-id="${x.id}">Ver</button></td></tr>`).join('')+'</tbody></table>';
+    arr.forEach(function(x){
+      document.querySelectorAll('#clientes-list [data-id="'+x.id+'"]').forEach(function(b){ b.onclick=function(){ abrirDetalhe(x); }; });
+    });
   } catch(e){ $('#clientes-list').innerHTML = '<div class="empty"><b>Erro</b>'+e.message+'</div>'; }
 }
 
@@ -583,6 +619,31 @@ $('#ia-save').onclick = async function(){
   } catch(e){ alert(e.message); }
   btn.disabled=false;
 };
+
+function abrirDetalhe(c){
+  var g=function(id){return document.getElementById(id);};
+  g('cd-razao').textContent = c.razao_social||'—';
+  g('cd-cnpj').textContent = c.cnpj?('CNPJ '+c.cnpj):'';
+  var st=g('cd-status'); st.textContent = c.status||'—'; st.className='badge b-auto';
+  g('cd-fantasia').textContent = c.nome_fantasia||'—';
+  g('cd-email').textContent = c.email||'—';
+  g('cd-telefone').textContent = c.telefone||'—';
+  g('cd-celular').textContent = c.celular||'—';
+  g('cd-ie').textContent = c.inscricao_estadual||'—';
+  g('cd-im').textContent = c.inscricao_municipal||'—';
+  g('cd-regime').textContent = c.regime_tributario||'—';
+  g('cd-cep').textContent = c.cep||'—';
+  g('cd-end').textContent = [c.logradouro,c.numero,c.complemento,c.bairro].filter(Boolean).join(', ')||'—';
+  g('cd-cidade').textContent = [c.cidade,c.uf].filter(Boolean).join('/')||'—';
+  g('cd-abertura').textContent = c.data_abertura||'—';
+  g('cd-inicio').textContent = c.data_inicio_atividades||'—';
+  g('cd-vencdia').textContent = c.vencimento_honorario_dia!=null?c.vencimento_honorario_dia:'—';
+  g('cd-honorario').textContent = c.valor_honorario_mensal!=null?'R$ '+Number(c.valor_honorario_mensal).toFixed(2):'—';
+  g('cd-obs').textContent = c.observacoes||'—';
+  $('#cliente-detalhe').classList.remove('hidden');
+}
+$('#cliente-det-close').onclick = function(){ $('#cliente-detalhe').classList.add('hidden'); };
+$('#cliente-det-cancel').onclick = function(){ $('#cliente-detalhe').classList.add('hidden'); };
 
 // Boot
 guard();
