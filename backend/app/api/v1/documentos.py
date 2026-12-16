@@ -124,11 +124,14 @@ async def upload_documento(
         raise HTTPException(status_code=404, detail="Cliente nao encontrado")
     integracao = None
     if usar_ia:
-        res = await db.execute(
-            select(IntegracaoIA).where(IntegracaoIA.owner_id == sub, IntegracaoIA.is_active.is_(True))
-            .order_by(IntegracaoIA.created_at.desc())
-        )
-        integracao = res.scalars().first()
+        try:
+            rows = (await db.execute(
+                select(IntegracaoIA).where(IntegracaoIA.owner_id == sub, IntegracaoIA.is_active== True)
+                .order_by(IntegracaoIA.created_at.desc())
+            )).scalars().all()
+            integracao = rows[0] if rows else None
+        except Exception as e:
+            raise HTTPException(status_code=500, detail=f"Erro ao consultar integracao: {e}")
         if not integracao:
             raise HTTPException(status_code=400, detail="Nenhuma integracao de IA ativa. Cadastre/ative na aba Integracao ou desmarque a opcao.")
     ext = os.path.splitext(file.filename or "")[1] or ".bin"
@@ -182,7 +185,7 @@ async def retry_documento(
     d = await _get(db, doc_id)
     integracao = None
     if d.integracao_id:
-        res = await db.execute(select(IntegracaoIA).where(IntegracaoIA.id == d.integracao_id, IntegracaoIA.is_active.is_(True)))
+        res = await db.execute(select(IntegracaoIA).where(IntegracaoIA.id == d.integracao_id, IntegracaoIA.is_active== True))
         integracao = res.scalars().first()
     await _processar(db, d, integracao)
     await db.commit()
