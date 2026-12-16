@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <title>Escritório Contábil</title>
 <style>
   :root{
@@ -96,6 +99,37 @@
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   @media(max-width:560px){.grid2{grid-template-columns:1fr}}
   @media(max-width:860px){.layout{grid-template-columns:1fr}.sidebar{display:none}}
+  /* ===== v2: refinamentos ===== */
+  body{font-feature-settings:"cv11"}
+  .btn:focus-visible,.btn-ghost:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,.logout:focus-visible{outline:2px solid var(--green-2);outline-offset:2px}
+  .btn{box-shadow:0 1px 2px rgba(20,30,25,.10)}
+  .btn:hover{transform:translateY(-1px);box-shadow:0 6px 18px rgba(47,107,79,.20)}
+  .btn:active{transform:translateY(0)}
+  .btn-ghost:hover{background:#f6f8f5;border-color:#bcc4bc}
+  .kpi{transition:transform .18s ease,box-shadow .18s ease;box-shadow:0 1px 2px rgba(20,30,25,.05),0 8px 24px rgba(20,30,25,.04)}
+  .kpi:hover{transform:translateY(-2px);box-shadow:0 12px 30px rgba(20,30,25,.09)}
+  .card{transition:box-shadow .18s ease}
+  .card:hover{box-shadow:0 12px 34px rgba(20,30,25,.07)}
+  thead th{position:sticky;top:0;background:var(--white);z-index:1}
+  tbody tr td:first-child{font-weight:600;color:#2b312c}
+  .empty{padding:40px 16px}
+  .empty .ic{display:block;font-size:24px;line-height:1;margin-bottom:8px;opacity:.6}
+  .empty .hint{color:var(--muted);font-size:12px;margin-top:4px}
+  /* skeleton */
+  .sk-wrap{padding:16px 18px;display:flex;flex-direction:column;gap:12px}
+  .sk{display:block;height:14px;border-radius:8px;background:linear-gradient(90deg,#eceee9 25%,#e2e6e0 37%,#eceee9 63%);background-size:400% 100%;animation:sh 1.3s ease infinite}
+  .sk.h18{height:18px}.sk.w40{width:40%}.sk.w60{width:60%}.sk.w80{width:85%}
+  @keyframes sh{0%{background-position:100% 0}100%{background-position:0 0}}
+  .sk-wrap > div > .sk + .sk{margin-top:8px}
+  /* mobile: sidebar vira nav horizontal */
+  @media(max-width:860px){
+    .layout{grid-template-columns:1fr}
+    .sidebar{display:block;border-right:0;border-bottom:1px solid var(--line);padding:12px}
+    .nav{flex-direction:row;overflow-x:auto;gap:4px}
+    .nav button{white-space:nowrap;padding:9px 12px;font-size:12.5px}
+    .sidebar-foot{display:none}
+  }
+  ::selection{background:#d6e4db}
 </style>
 </head>
 <body>
@@ -259,6 +293,7 @@ const $ = (s, r=document) => r.querySelector(s);
 const show = (sel, on) => $(sel).classList.toggle('hidden', !on);
 function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'), 2600); }
 function msg(el, text, kind){ const m=$(el); m.textContent=text; m.className='msg show '+(kind||'err'); }
+function sk(){ return '<div class="sk-wrap">'+Array.from({length:4},()=>'<div><div class="sk w80 h18"></div><div class="sk w60"></div></div>').join('')+'</div>'; }
 
 async function api(path, opts={}){
   const headers = Object.assign({}, opts.headers||{});
@@ -346,7 +381,7 @@ async function loadDashboard(){
   $('#kpi-users').textContent = '—';
   $('#kpi-obrig').textContent = '—';
   $('#kpi-clientes').textContent = '—';
-  $('#obrig-list').innerHTML = '<div class="empty">Carregando…</div>';
+  $('#obrig-list').innerHTML = sk();
   try {
     // /auth/me ja buscado; tenta listagens (stubs retornam vazio)
     const [o, c] = await Promise.all([api('/api/v1/obrigacoes').catch(()=>[]), api('/api/v1/clientes').catch(()=>[])]);
@@ -356,7 +391,7 @@ async function loadDashboard(){
     $('#kpi-clientes').textContent = clientes.length;
     $('#obrig-sub').textContent = obrig.length+' item(ns)';
     if (!obrig.length){
-      $('#obrig-list').innerHTML = '<div class="empty"><b>Nenhuma obrigação ainda</b>O CRUD de obrigações vem na próxima etapa.</div>';
+      $('#obrig-list').innerHTML = '<div class="empty"><span class="ic">🗂</span><b>Nada por aqui ainda</b>Cadastre um cliente e crie sua primeira obrigação para começar.<div class="hint">Use "+ Nova obrigação" quando pronto.</div></div>';
     } else {
       $('#obrig-list').innerHTML = '<table><thead><tr><th>Tipo</th><th>Descrição</th><th>Vencimento</th><th>Status</th></tr></thead><tbody>'+
         obrig.map(x=>`<tr><td>${x.tipo||'—'}</td><td>${x.descricao||'—'}</td><td>${x.data_vencimento||'—'}</td><td><span class="badge b-hum">${x.status||'—'}</span></td></tr>`).join('')+'</tbody></table>';
@@ -368,12 +403,12 @@ async function loadDashboard(){
 }
 
 async function loadObrigacoes(){
-  $('#obrig-list2').innerHTML = '<div class="empty">Carregando…</div>';
+  $('#obrig-list2').innerHTML = sk();
   try {
     const o = await api('/api/v1/obrigacoes').catch(()=>[]);
     const arr = Array.isArray(o) ? o : (o.obrigacoes || []);
     $('#obrig-sub2').textContent = arr.length+' item(ns)';
-    if (!arr.length){ $('#obrig-list2').innerHTML = '<div class="empty"><b>Nenhuma obrigação</b>Clique em "+ Nova obrigação" para cadastrar.</div>'; return; }
+    if (!arr.length){ $('#obrig-list2').innerHTML = '<div class="empty"><span class="ic">🗂</span><b>Nenhuma obrigação</b>Clique em "+ Nova obrigação" para cadastrar a primeira.</div>'; return; }
     $('#obrig-list2').innerHTML = '<table><thead><tr><th>Cliente</th><th>Tipo</th><th>Descrição</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+
       arr.map(x=>`<tr>
         <td>${x.cliente_nome||'—'}</td>
@@ -435,12 +470,12 @@ $('#obrig-save').onclick = async ()=>{
 };
 
 async function loadClientes(){
-  $('#clientes-list').innerHTML = '<div class="empty">Carregando…</div>';
+  $('#clientes-list').innerHTML = sk();
   try {
     const c = await api('/api/v1/clientes').catch(()=>[]);
     const arr = Array.isArray(c) ? c : (c.clientes || []);
     $('#clientes-sub').textContent = arr.length+' cliente(s)';
-    if (!arr.length){ $('#clientes-list').innerHTML = '<div class="empty"><b>Nenhum cliente</b>Cadastro de clientes não implementado ainda.</div>'; return; }
+    if (!arr.length){ $('#clientes-list').innerHTML = '<div class="empty"><span class="ic">👥</span><b>Nenhum cliente</b>Cadastre o primeiro cliente para começar.<div class="hint">Use "+ Novo cliente" acima.</div></div>'; return; }
     $('#clientes-list').innerHTML = '<table><thead><tr><th>Razão social</th><th>CNPJ</th><th>Status</th></tr></thead><tbody>'+
       arr.map(x=>`<tr><td>${x.razao_social||'—'}</td><td>${x.cnpj||'—'}</td><td><span class="badge b-auto">${x.status||'—'}</span></td></tr>`).join('')+'</tbody></table>';
   } catch(e){ $('#clientes-list').innerHTML = '<div class="empty"><b>Erro</b>'+e.message+'</div>'; }
