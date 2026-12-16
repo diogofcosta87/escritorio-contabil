@@ -880,7 +880,9 @@ async function abrirDocumento(id){
     $('#doc-detail-sub').textContent = d.status || '';
     let dados = '';
     if (d.dados_estruturados){ try { dados = JSON.stringify(JSON.parse(d.dados_estruturados), null, 2); } catch(e) { dados = d.dados_estruturados; } }
-    $('#doc-detail').innerHTML = '<div class="field"><label>Arquivo</label><div>'+(d.arquivo_original||'—')+'</div></div>' +
+    var camposHtml='';
+    if (d.campos){ try{ var c=JSON.parse(d.campos); var ks=Object.keys(c); if(ks.length){ camposHtml='<div class="field"><label>Campos detectados (regras)</label><div style="font-size:13px">'+ks.map(function(k){return '<div style="display:flex;gap:8px;border-bottom:1px dashed #e2e5dd;padding:4px 0"><b style="min-width:160px">'+k+'</b><span>'+String(c[k]).replace(/</g,'&lt;')+'</span></div>';}).join('')+'</div></div>'; } }catch(e){} }
+    $('#doc-detail').innerHTML = camposHtml + '<div class="field"><label>Arquivo</label><div>'+(d.arquivo_original||'—')+'</div></div>' +
       '<div class="field"><label>Cliente</label><div>'+(d.cliente_nome||'—')+'</div></div>' +
       '<div class="field"><label>Tipo</label><div>'+(d.tipo||'—')+'</div></div>' +
       '<div class="field"><label>Status / IA</label><div>'+(d.status||'—')+' / '+(d.ia_status||'—')+'</div></div>' +

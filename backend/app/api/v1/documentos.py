@@ -23,6 +23,7 @@ from app.models.documento import Documento
 from app.models.integracao_ia import IntegracaoIA
 from app.schemas.documento import DocumentoResponse
 from app.services.extract import extract_text
+from app.services.fields import extract_fields
 from app.services.ia_extract import extract_with_ia
 from app.services.log import log_evento
 
@@ -52,6 +53,7 @@ def _resp(d: Documento, nome: str | None, with_text: bool) -> DocumentoResponse:
         status=d.status, ia_status=d.ia_status, ia_erro=d.ia_erro,
         texto_extraido=(d.texto_extraido if with_text else None),
         dados_estruturados=(d.dados_estruturados if with_text else None),
+        campos=(d.campos if with_text else None),
         criado_em=d.created_at,
     )
 
@@ -64,6 +66,7 @@ async def _processar(db: AsyncSession, d: Documento, integracao: IntegracaoIA | 
     except Exception:
         texto = ""
     d.texto_extraido = texto or None
+    d.campos = json.dumps(extract_fields(texto or None, d.tipo), ensure_ascii=False) if (texto or "").strip() else None
     if integracao is not None:
         if not texto:
             d.ia_status = "ERRO"

@@ -26,6 +26,7 @@ class Documento(Base, TimestampMixin):
     tamanho: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     texto_extraido: Mapped[str | None] = mapped_column(Text, nullable=True)
     dados_estruturados: Mapped[str | None] = mapped_column(Text, nullable=True)
+    campos: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, server_default="RECEBIDO")
     ia_status: Mapped[str | None] = mapped_column(String(20), nullable=True)
     ia_erro: Mapped[str | None] = mapped_column(Text, nullable=True)

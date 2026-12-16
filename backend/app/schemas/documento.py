@@ -19,6 +19,7 @@ class DocumentoResponse(BaseModel):
     ia_erro: str | None = None
     texto_extraido: str | None = None
     dados_estruturados: str | None = None
+    campos: str | None = None
     criado_em: datetime
 
     model_config = ConfigDict(from_attributes=True)
