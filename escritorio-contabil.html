@@ -178,7 +178,7 @@
       </section>
 
       <section id="view-obrigacoes" class="view hidden">
-        <div class="page-head"><div><h1>Obrigações</h1><p>Contas a pagar e a receber.</p></div></div>
+        <div class="page-head"><div><h1>Obrigações</h1><p>Contas a pagar e a receber.</p></div><button class="btn" id="btn-novo-obrigacao" style="width:auto;padding:10px 16px">+ Nova obrigação</button></div>
         <div class="card">
           <div class="card-head"><h2>Lista de obrigações</h2><span class="muted" id="obrig-sub2">—</span></div>
           <div class="card-body" id="obrig-list2"><div class="empty">Carregando…</div></div>
@@ -223,6 +223,28 @@
       <div class="field"><label>Observações</label><input name="observacoes"></div>
     </form>
     <div class="foot"><button class="btn-ghost" id="cliente-cancel" type="button">Cancelar</button><button class="btn" id="cliente-save" type="button">Salvar</button></div>
+  </div>
+</div>
+
+<div class="modal hidden" id="obrig-modal">
+  <div class="modal-card">
+    <div class="head"><h3>Nova obrigação</h3><button class="logout" id="obrig-close" type="button">✕</button></div>
+    <form id="obrig-form" class="body">
+      <div class="grid2">
+        <div class="field" style="grid-column:1/-1"><label>Cliente *</label><select name="cliente_id" id="obrig-cliente" required><option value="">Carregando…</option></select></div>
+        <div class="field"><label>Tipo *</label><input name="tipo" required placeholder="PESO / PREP / FISCAL"></div>
+        <div class="field"><label>Setor responsável *</label><select name="setor_responsavel" required><option value="CONTABIL">Contábil</option><option value="FISCAL">Fiscal</option><option value="ATENDIMENTO">Atendimento</option><option value="ADMIN">Administrador</option></select></div>
+        <div class="field" style="grid-column:1/-1"><label>Descrição *</label><input name="descricao" required maxlength="500"></div>
+        <div class="field"><label>Competência *</label><input name="data_competencia" type="date" required></div>
+        <div class="field"><label>Vencimento *</label><input name="data_vencimento" type="date" required></div>
+        <div class="field"><label>Periodicidade</label><select name="periodicidade"><option value="MENSAL">Mensal</option><option value="SEMANAL">Semanal</option><option value="ANUAL">Anual</option><option value="UNICAMENTE">Única</option></select></div>
+        <div class="field"><label>Nº parcela</label><input name="numero_parcela" type="number" min="1" value="1"></div>
+        <div class="field"><label>Total parcelas</label><input name="total_parcelas" type="number" min="1" value="1"></div>
+        <div class="field"><label>Valor (R$)</label><input name="valor" type="number" step="0.01" min="0"></div>
+      </div>
+      <div class="field"><label>Observações</label><input name="observacoes"></div>
+    </form>
+    <div class="foot"><button class="btn-ghost" id="obrig-cancel" type="button">Cancelar</button><button class="btn" id="obrig-save" type="button">Salvar</button></div>
   </div>
 </div>
 
@@ -351,11 +373,66 @@ async function loadObrigacoes(){
     const o = await api('/api/v1/obrigacoes').catch(()=>[]);
     const arr = Array.isArray(o) ? o : (o.obrigacoes || []);
     $('#obrig-sub2').textContent = arr.length+' item(ns)';
-    if (!arr.length){ $('#obrig-list2').innerHTML = '<div class="empty"><b>Nenhuma obrigação</b>Cadastro de obrigações não implementado ainda.</div>'; return; }
-    $('#obrig-list2').innerHTML = '<table><thead><tr><th>Tipo</th><th>Descrição</th><th>Vencimento</th><th>Status</th></tr></thead><tbody>'+
-      arr.map(x=>`<tr><td>${x.tipo||'—'}</td><td>${x.descricao||'—'}</td><td>${x.data_vencimento||'—'}</td><td><span class="badge b-hum">${x.status||'—'}</span></td></tr>`).join('')+'</tbody></table>';
+    if (!arr.length){ $('#obrig-list2').innerHTML = '<div class="empty"><b>Nenhuma obrigação</b>Clique em "+ Nova obrigação" para cadastrar.</div>'; return; }
+    $('#obrig-list2').innerHTML = '<table><thead><tr><th>Cliente</th><th>Tipo</th><th>Descrição</th><th>Vencimento</th><th>Valor</th><th>Status</th><th>Ações</th></tr></thead><tbody>'+
+      arr.map(x=>`<tr>
+        <td>${x.cliente_nome||'—'}</td>
+        <td>${x.tipo||'—'}</td>
+        <td>${x.descricao||'—'}</td>
+        <td>${x.data_vencimento||'—'}</td>
+        <td>${x.valor!=null?'R$ '+Number(x.valor).toFixed(2):'—'}</td>
+        <td><span class="badge ${x.status==='CONCLUIDO'?'b-auto':(x.status==='CANCELADO'?'b-err':'b-hum')}">${x.status||'—'}</span></td>
+        <td><button class="btn-ghost" style="padding:4px 8px" onclick="concluirObrig('${x.id}',this)">Concluir</button> <button class="btn-ghost" style="padding:4px 8px;color:#f66" onclick="excluirObrig('${x.id}',this)">Excluir</button></td>
+      </tr>`).join('')+'</tbody></table>';
   } catch(e){ $('#obrig-list2').innerHTML = '<div class="empty"><b>Erro</b>'+e.message+'</div>'; }
 }
+async function concluirObrig(id, btn){
+  try{ await api('/api/v1/obrigacoes/'+id,{method:'PATCH',body:{status:'CONCLUIDO',data_conclusao:new Date().toISOString().slice(0,10)}}); toast('Obrigação concluída'); loadObrigacoes(); }
+  catch(e){ alert(e.message); }
+}
+async function excluirObrig(id, btn){
+  if(!confirm('Excluir esta obrigação?')) return;
+  try{ await api('/api/v1/obrigacoes/'+id,{method:'DELETE'}); toast('Obrigação excluída'); loadObrigacoes(); }
+  catch(e){ alert(e.message); }
+}
+async function populateObrigClientes(){
+  try {
+    const c = await api('/api/v1/clientes').catch(()=>[]);
+    const arr = Array.isArray(c) ? c : (c.clientes || []);
+    $('#obrig-cliente').innerHTML = '<option value="">Selecione...</option>' + arr.map(x=>`<option value="${x.id}">${x.razao_social} (${x.cnpj})</option>`).join('');
+  } catch(e){}
+}
+// Modal de nova obrigacao
+$('#btn-novo-obrigacao').onclick = ()=>{ $('#obrig-modal').classList.remove('hidden'); $('#obrig-form').reset(); $('#obrig-periodicidade').value='MENSAL'; $('#obrig-numero_parcela').value='1'; $('#obrig-total_parcelas').value='1'; populateObrigClientes(); };
+$('#obrig-close').onclick = ()=>$('#obrig-modal').classList.add('hidden');
+$('#obrig-cancel').onclick = ()=>$('#obrig-modal').classList.add('hidden');
+$('#obrig-save').onclick = async ()=>{
+  const f = $('#obrig-form'); const btn = $('#obrig-save'); btn.disabled=true;
+  try {
+    const body = {
+      cliente_id: f.cliente_id.value,
+      tipo: f.tipo.value,
+      descricao: f.descricao.value,
+      setor_responsavel: f.setor_responsavel.value,
+      data_competencia: f.data_competencia.value,
+      data_vencimento: f.data_vencimento.value,
+      periodicidade: f.periodicidade.value,
+      numero_parcela: parseInt(f.numero_parcela.value)||1,
+      total_parcelas: parseInt(f.total_parcelas.value)||1,
+      valor: f.valor.value ? parseFloat(f.valor.value) : null,
+      observacoes: f.observacoes.value || null,
+    };
+    if(!body.cliente_id) throw new Error('Selecione o cliente');
+    if(!body.data_competencia || !body.data_vencimento) throw new Error('Preencha competência e vencimento');
+    if(body.data_vencimento < body.data_competencia) throw new Error('Vencimento deve ser >= competência');
+    const r = await fetch(API+'/api/v1/obrigacoes', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body: JSON.stringify(body) });
+    if(!r.ok){ const d=await r.json().catch(()=>({})); const m = Array.isArray(d.detail)? d.detail.map(x=>x.msg).join('; '): d.detail; throw new Error(m||'Erro ao salvar'); }
+    $('#obrig-modal').classList.add('hidden');
+    toast('Obrigação criada!');
+    loadObrigacoes(); loadDashboard();
+  } catch(e){ alert(e.message); }
+  btn.disabled=false;
+};
 
 async function loadClientes(){
   $('#clientes-list').innerHTML = '<div class="empty">Carregando…</div>';
