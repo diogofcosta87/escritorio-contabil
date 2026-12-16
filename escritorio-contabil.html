@@ -648,7 +648,7 @@ async function loadIntegracoes(){
     $('#ia-sub').textContent = arr.length ? '1 salva' : 'nenhuma';
     if (!arr.length){ el.innerHTML = '<div class="empty"><span class="ic">🔌</span><b>Nenhuma integração</b>Cadastre sua chave de IA para começar.</div>'; return; }
     const x = arr[0];
-    el.innerHTML = '<div class="ia-row"><div><b>'+x.provider+'</b>'+(x.model?' <span class="muted">'+x.model+'</span>':'')+'<br><span class="muted">chave: '+(x.api_key_masked||'****')+' · aceite em: '+(x.aceite_em? new Date(x.aceite_em).toLocaleString('pt-BR'):'—')+'</span></div><button class="btn-ghost" style="width:auto;padding:8px 12px" id="ia-remove">Remover</button></div>';
+    el.innerHTML = '<div class="ia-row"><div><b>'+x.provider+'</b>'+(x.model?' <span class="muted">'+x.model+'</span>':'')+'<br><span class="muted">chave: '+(x.api_key_masked||'****')+' · aceite em: '+(x.aceite_em? fmtLog(x.aceite_em):'—')+'</span></div><button class="btn-ghost" style="width:auto;padding:8px 12px" id="ia-remove">Remover</button></div>';
     $('#ia-remove').onclick = async function(){
       if(!confirm('Remover a integração de IA?')) return;
       try{ await api('/api/v1/integracoes/'+x.id,{method:'DELETE'}); toast('Integração removida'); loadIntegracoes(); }
