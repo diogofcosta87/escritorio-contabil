@@ -248,11 +248,22 @@
       </section>
 
       <section id="view-documentos" class="view hidden">
-        <div class="page-head"><div><h1>Documentos</h1><p>Documentos enviados e processados por IA.</p></div></div>
-        <div class="card">
-          <div class="card-head"><h2>Documentos</h2><span class="muted">—</span></div>
-          <div class="card-body"><div class="empty"><b>Sem integração ainda</b>Upload e processamento com IA vêm na próxima etapa.</div></div>
+        <div class="page-head"><div><h1>Documentos</h1><p>Envie documentos, extraia texto e (opcional) valide com IA.</p></div></div>
+        <div class="grid2" style="margin-bottom:16px">
+          <div class="card"><div class="card-head"><h2>Enviar documento</h2></div><div class="card-body">
+            <form id="doc-form">
+              <div class="grid2">
+                <div class="field"><label>Cliente *</label><select id="doc-cliente"></select></div>
+                <div class="field"><label>Tipo</label><select id="doc-tipo"><option>Nota fiscal</option><option>DAS</option><option>Contrato</option><option>Extrato</option><option>Outro</option></select></div>
+              </div>
+              <div class="field"><label>Arquivo *</label><input type="file" id="doc-arquivo" accept=".pdf,.png,.jpg,.jpeg,.txt,.xls,.xlsx,.doc,.docx"></div>
+              <label class="check"><input type="checkbox" id="doc-ia"> <span>Usar IA para validar/extrair dados (exige integração de IA ativa)</span></label>
+              <div class="foot" style="padding:0;display:flex;justify-content:flex-end"><button class="btn" id="doc-save" type="button" style="width:auto;padding:11px 18px">Enviar</button></div>
+            </form>
+          </div></div>
+          <div class="card"><div class="card-head"><h2>Detalhe</h2><span class="muted" id="doc-detail-sub">—</span></div><div class="card-body" id="doc-detail"><div class="empty">Selecione um documento.</div></div></div>
         </div>
+        <div class="card"><div class="card-head"><h2>Documentos</h2><span class="muted" id="doc-sub">—</span></div><div class="card-body" id="doc-list"><div class="empty">Carregando…</div></div></div>
       </section>
           <section id="view-integracao" class="view hidden">
         <div class="page-head"><div><h1>Integração de IA</h1><p>Cadastre a chave da IA que seu escritório usa (Claude, GPT ou Gemini).</p></div></div>
@@ -496,6 +507,7 @@ $('#nav').onclick = (e)=>{
   if (btn.dataset.view === 'integracao') loadIntegracoes();
   if (btn.dataset.view === 'financeiro') { loadFinanceiro(); loadPagamentos(); }
   if (btn.dataset.view === 'log') loadLog();
+  if (btn.dataset.view === 'documentos') loadDocumentos();
   if (btn.dataset.view === 'fundacao') loadFundacao();
 };
 
@@ -840,6 +852,62 @@ function fmtDate(v){
   if(p.length===3 && p[0].length===4) return p[2]+'/'+p[1]+'/'+p[0];
   return s;
 }
+async function loadDocumentos(){
+  try {
+    const cs = await api('/api/v1/clientes').catch(()=>[]);
+    const sel=$('#doc-cliente');
+    if(sel) sel.innerHTML='<option value="">Selecione...</option>'+cs.map(c=>`<option value="${c.id}">${c.razao_social||'—'}</option>`).join('');
+  } catch(e){}
+  try {
+    const l = await api('/api/v1/documentos');
+    $('#doc-sub').textContent = l.length + ' documento(s)';
+    if (!l.length){ $('#doc-list').innerHTML = '<div class="empty"><b>Nenhum documento</b>Envie o primeiro.</div>'; return; }
+    $('#doc-list').innerHTML = '<table><thead><tr><th>Arquivo</th><th>Cliente</th><th>Tipo</th><th>Status</th><th>IA</th><th>Enviado</th><th>Ação</th></tr></thead><tbody>' +
+      l.map(x=>`<tr><td>${x.arquivo_original||'—'}</td><td>${x.cliente_nome||'—'}</td><td>${x.tipo||'—'}</td><td><span class="badge ${x.status==='PROCESSADO'?'b-ok':'b-auto'}">${x.status||'—'}</span></td><td>${x.ia_status||'—'}</td><td>${fmtDate(x.criado_em)}</td><td><button class="btn-ghost link-btn" data-id="${x.id}">Ver</button></td></tr>`).join('') + '</tbody></table>';
+    l.forEach(function(x){ document.querySelectorAll('#doc-list [data-id="'+x.id+'"]').forEach(function(b){ b.onclick=function(){ abrirDocumento(x.id); }; }); });
+  } catch(e){ $('#doc-list').innerHTML = '<div class="empty"><b>Erro</b>' + e.message + '</div>'; }
+}
+async function abrirDocumento(id){
+  try {
+    const d = await api('/api/v1/documentos/'+id);
+    $('#doc-detail-sub').textContent = d.status || '';
+    let dados = '';
+    if (d.dados_estruturados){ try { dados = JSON.stringify(JSON.parse(d.dados_estruturados), null, 2); } catch(e) { dados = d.dados_estruturados; } }
+    $('#doc-detail').innerHTML = '<div class="field"><label>Arquivo</label><div>'+(d.arquivo_original||'—')+'</div></div>' +
+      '<div class="field"><label>Cliente</label><div>'+(d.cliente_nome||'—')+'</div></div>' +
+      '<div class="field"><label>Tipo</label><div>'+(d.tipo||'—')+'</div></div>' +
+      '<div class="field"><label>Status / IA</label><div>'+(d.status||'—')+' / '+(d.ia_status||'—')+'</div></div>' +
+      (d.ia_erro ? '<div class="field"><label>Erro IA</label><div class="muted">'+d.ia_erro+'</div></div>' : '') +
+      '<div class="field"><label>Texto extraído</label><pre style="white-space:pre-wrap;max-height:240px;overflow:auto;background:#f6f7f4;padding:10px;border-radius:8px;font-size:12px">'+(d.texto_extraido?d.texto_extraido.slice(0,4000):'—')+'</pre></div>' +
+      (dados ? '<div class="field"><label>Dados (IA)</label><pre style="white-space:pre-wrap;max-height:240px;overflow:auto;background:#f6f7f4;padding:10px;border-radius:8px;font-size:12px">'+dados+'</pre></div>' : '');
+  } catch(e){ alert(e.message); }
+}
+$('#doc-save').onclick = async function(){
+  var btn=$('#doc-save'); btn.disabled=true;
+  try {
+    var arquivo = $('#doc-arquivo').files[0];
+    if(!arquivo) throw new Error('Selecione um arquivo');
+    var cliente_id = $('#doc-cliente').value;
+    if(!cliente_id) throw new Error('Selecione o cliente');
+    var usar_ia = $('#doc-ia').checked;
+    if(usar_ia){
+      const ints = await api('/api/v1/integracoes').catch(()=>[]);
+      const ativa = (ints||[]).some(function(x){ return x.is_active; });
+      if(!ativa) throw new Error('Nenhuma integração de IA ativa. Cadastre/ative na aba Integração IA ou desmarque a opção.');
+    }
+    var fd = new FormData();
+    fd.append('file', arquivo);
+    fd.append('cliente_id', cliente_id);
+    fd.append('tipo', $('#doc-tipo').value);
+    fd.append('usar_ia', usar_ia ? 'true' : 'false');
+    const r = await fetch(API+'/api/v1/documentos', { method:'POST', headers:{'Authorization':'Bearer '+token}, body: fd });
+    if(!r.ok){ const d=await r.json().catch(()=>({})); const m=Array.isArray(d.detail)? d.detail.map(x=>x.msg).join('; '): d.detail; throw new Error(m||'Erro ao enviar'); }
+    toast('Documento processado'); $('#doc-arquivo').value='';
+    loadDocumentos();
+  } catch(e){ alert(e.message); }
+  btn.disabled=false;
+};
+
 // Boot
 guard();
 if (token) loadDashboard();
