@@ -14,6 +14,7 @@ from app.db.session import get_db
 from app.models.cliente import Cliente
 from app.models.obrigacao import Obrigacao
 from app.schemas.obrigacao import ObrigacaoCreate, ObrigacaoResponse, ObrigacaoUpdate
+from app.services.log import log_evento
 
 router = APIRouter()
 
@@ -103,6 +104,8 @@ async def create_obrigacao(
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Nao foi possivel criar a obrigacao")
+    await log_evento(db, tipo="obrigacao", entidade="obrigacao", entidade_id=o.id, acao="CRIAR", detalhe=o.descricao, usuario_id=UUID(payload["sub"]))
+    await db.commit()
     return await _to_response(db, await _get(db, o.id))
 
 
@@ -137,6 +140,9 @@ async def update_obrigacao(
     except IntegrityError:
         await db.rollback()
         raise HTTPException(status_code=409, detail="Nao foi possivel atualizar")
+    acao = "CONCLUIR" if data.get("status") == "CONCLUIDO" else "ATUALIZAR"
+    await log_evento(db, tipo="obrigacao", entidade="obrigacao", entidade_id=o.id, acao=acao, detalhe=o.descricao, usuario_id=UUID(payload["sub"]))
+    await db.commit()
     return await _to_response(db, await _get(db, obrigacao_id))
 
 
@@ -149,5 +155,6 @@ async def delete_obrigacao(
     """Soft delete de obrigacao."""
     o = await _get(db, obrigacao_id)
     o.deleted_at = datetime.now(timezone.utc)
+    await log_evento(db, tipo="obrigacao", entidade="obrigacao", entidade_id=o.id, acao="EXCLUIR", detalhe=o.descricao, usuario_id=UUID(payload["sub"]))
     await db.commit()
     return None

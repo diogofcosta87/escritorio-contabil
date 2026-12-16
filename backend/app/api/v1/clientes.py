@@ -13,6 +13,7 @@ from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.cliente import Cliente
 from app.schemas.cliente import ClienteCreate, ClienteResponse, ClienteUpdate
+from app.services.log import log_evento
 
 router = APIRouter()
 
@@ -70,6 +71,8 @@ async def create_cliente(
         await db.rollback()
         raise HTTPException(status_code=409, detail="CNPJ ou email ja cadastrado")
     await db.refresh(c)
+    await log_evento(db, tipo="cliente", entidade="cliente", entidade_id=c.id, acao="CRIAR", detalhe=c.razao_social, usuario_id=UUID(payload["sub"]))
+    await db.commit()
     return c
 
 
@@ -105,6 +108,8 @@ async def update_cliente(
         await db.rollback()
         raise HTTPException(status_code=409, detail="CNPJ ou email ja cadastrado")
     await db.refresh(c)
+    await log_evento(db, tipo="cliente", entidade="cliente", entidade_id=c.id, acao="ATUALIZAR", detalhe=c.razao_social, usuario_id=UUID(payload["sub"]))
+    await db.commit()
     return c
 
 
@@ -117,5 +122,6 @@ async def delete_cliente(
     """Soft delete de cliente."""
     c = await _get(db, cliente_id)
     c.deleted_at = datetime.now(timezone.utc)
+    await log_evento(db, tipo="cliente", entidade="cliente", entidade_id=c.id, acao="EXCLUIR", detalhe=c.razao_social, usuario_id=UUID(payload["sub"]))
     await db.commit()
     return None
