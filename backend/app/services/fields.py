@@ -42,9 +42,11 @@ def extract_fields(text: str, tipo: str | None = None) -> dict:
     for line in lines:
         for pat, key in _LABEL:
             m = re.match(pat + r'\s*[:\-–]?\s*(.+)', line, re.I)
-            if m and m.group(1).strip():
-                setv(key, m.group(1))
-                break
+            if m:
+                val = m.groups()[-1] if m.groups() else None
+                if val and val.strip():
+                    setv(key, val)
+                    break
 
     # 2) padroes globais (quando o rotulo nao pegou)
     setv('cnpj', _first(r'\b(\d{2}\.\d{3}\.\d{3}/\d{4}-\d{2})\b', norm))
