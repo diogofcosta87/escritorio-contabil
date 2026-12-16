@@ -130,6 +130,12 @@
     .sidebar-foot{display:none}
   }
   ::selection{background:#d6e4db}
+  /* ===== v3: integracao IA ===== */
+  .alert{border-radius:10px;padding:11px 13px;font-size:12.5px;margin-bottom:14px;border:1px solid;line-height:1.45}
+  .alert.warn{background:#fbf3e6;border-color:#ecd3a9;color:#7a5316}
+  .check{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;margin:2px 0 14px;color:#3a423d;line-height:1.45}
+  .check input{margin-top:3px;flex:none}
+  .ia-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -190,7 +196,9 @@
           <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 8.5a3 3 0 0 1 0 5.8M18 20c0-2.5-.8-4.5-2-6"/></svg>Clientes</button>
         <button data-view="documentos">
           <svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>Documentos</button>
-      </nav>
+              <button data-view="integracao">
+          <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M12 12v3"/></svg>Integração IA</button>
+</nav>
       <div class="sidebar-foot">API: <b>localhost:8000</b><br>v0.1.0</div>
     </aside>
     <main class="content">
@@ -234,7 +242,31 @@
           <div class="card-body"><div class="empty"><b>Sem integração ainda</b>Upload e processamento com IA vêm na próxima etapa.</div></div>
         </div>
       </section>
-    </main>
+          <section id="view-integracao" class="view hidden">
+        <div class="page-head"><div><h1>Integração de IA</h1><p>Cadastre a chave da IA que seu escritório usa (Claude, GPT ou Gemini).</p></div></div>
+        <div class="card" style="margin-bottom:16px">
+          <div class="card-head"><h2>Configurar IA</h2><span class="muted">modo teste</span></div>
+          <div class="card-body">
+            <div class="alert warn"><b>Atenção:</b> ao usar uma IA (principalmente planos <b>free</b>), os dados dos documentos que você enviar podem ser repassados ao provedor e estão sujeitos à sua exposição e política de privacidade. Prefira planos pagos/contratos com não-uso de treino quando tratar dados sensíveis.</div>
+            <form id="ia-form">
+              <div class="grid2">
+                <div class="field"><label>Provedor *</label><select name="provider" id="ia-provider"><option value="claude">Claude (Anthropic)</option><option value="gpt">GPT (OpenAI)</option><option value="gemini">Gemini (Google)</option></select></div>
+                <div class="field"><label>Modelo (opcional)</label><input name="model" id="ia-model" placeholder="ex: gpt-4o-mini"></div>
+              </div>
+              <div class="field"><label>API Key *</label><input name="api_key" id="ia-key" type="password" placeholder="cole sua chave" autocomplete="off"></div>
+              <div class="field"><label>Base URL (opcional — só para compatíveis / endpoint local)</label><input name="base_url" id="ia-base" placeholder="https://... ou http://localhost:11434/v1"></div>
+              <label class="check"><input type="checkbox" id="ia-aceite"> <span>Li e entendo que, ao integrar uma IA, os dados dos documentos podem ser enviados a esse provedor e estão sujeitos à exposição conforme a política dele. Declaro que estou ciente disso.</span></label>
+            </form>
+            <div class="foot" style="padding:0;display:flex;justify-content:flex-end"><button class="btn" id="ia-save" type="button" style="width:auto;padding:11px 18px">Salvar integração</button></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2>Integração salva</h2><span class="muted" id="ia-sub">—</span></div>
+          <div class="card-body" id="ia-list"><div class="empty">Carregando…</div></div>
+        </div>
+      </section>
+
+</main>
   </div>
 </div>
 
@@ -374,6 +406,7 @@ $('#nav').onclick = (e)=>{
   $('#view-'+btn.dataset.view).classList.remove('hidden');
   if (btn.dataset.view === 'obrigacoes') loadObrigacoes();
   if (btn.dataset.view === 'clientes') loadClientes();
+  if (btn.dataset.view === 'integracao') loadIntegracoes();
 };
 
 async function loadDashboard(){
@@ -509,6 +542,44 @@ $('#cliente-save').onclick = async ()=>{
     $('#cliente-modal').classList.add('hidden');
     toast('Cliente criado!');
     loadClientes();
+  } catch(e){ alert(e.message); }
+  btn.disabled=false;
+};
+
+async function loadIntegracoes(){
+  var el=$('#ia-list'); if(!el) return;
+  el.innerHTML = sk();
+  try {
+    const o = await api('/api/v1/integracoes').catch(()=>[]);
+    const arr = Array.isArray(o) ? o : (o.integracoes || []);
+    $('#ia-sub').textContent = arr.length ? '1 salva' : 'nenhuma';
+    if (!arr.length){ el.innerHTML = '<div class="empty"><span class="ic">🔌</span><b>Nenhuma integração</b>Cadastre sua chave de IA para começar.</div>'; return; }
+    const x = arr[0];
+    el.innerHTML = '<div class="ia-row"><div><b>'+x.provider+'</b>'+(x.model?' <span class="muted">'+x.model+'</span>':'')+'<br><span class="muted">chave: '+(x.api_key_masked||'****')+' · aceite em: '+(x.aceite_em? new Date(x.aceite_em).toLocaleString('pt-BR'):'—')+'</span></div><button class="btn-ghost" style="width:auto;padding:8px 12px" id="ia-remove">Remover</button></div>';
+    $('#ia-remove').onclick = async function(){
+      if(!confirm('Remover a integração de IA?')) return;
+      try{ await api('/api/v1/integracoes/'+x.id,{method:'DELETE'}); toast('Integração removida'); loadIntegracoes(); }
+      catch(e){ alert(e.message); }
+    };
+  } catch(e){ el.innerHTML = '<div class="empty"><b>Erro</b>'+e.message+'</div>'; }
+}
+$('#ia-save').onclick = async function(){
+  var btn=$('#ia-save'); btn.disabled=true;
+  try {
+    var body={
+      provider: $('#ia-provider').value,
+      api_key: $('#ia-key').value,
+      model: $('#ia-model').value || null,
+      base_url: $('#ia-base').value || null,
+      aceite_termos: $('#ia-aceite').checked,
+    };
+    if(!body.api_key) throw new Error('Informe a chave da API');
+    if(!$('#ia-aceite').checked) throw new Error('Você precisa aceitar os termos de exposição de dados');
+    const r = await fetch(API+'/api/v1/integracoes', { method:'POST', headers:{'Content-Type':'application/json','Authorization':'Bearer '+token}, body: JSON.stringify(body) });
+    if(!r.ok){ const d=await r.json().catch(()=>({})); const m = Array.isArray(d.detail)? d.detail.map(x=>x.msg).join('; '): d.detail; throw new Error(m||'Erro ao salvar'); }
+    $('#ia-key').value='';
+    toast('Integração salva!');
+    loadIntegracoes();
   } catch(e){ alert(e.message); }
   btn.disabled=false;
 };

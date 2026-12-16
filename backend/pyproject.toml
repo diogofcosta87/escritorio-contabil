@@ -26,6 +26,7 @@ dependencies = [
     # Auth/Security
     "python-jose[cryptography]>=3.3.0",
     "passlib[bcrypt]>=1.7.4",
+    "cryptography>=42.0.0",  # Fernet para cifrar chaves de IA
 
     # Background Jobs
     "celery>=5.4.0",
