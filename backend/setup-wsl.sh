@@ -86,6 +86,8 @@ fi
 
 # Atualiza .env com IPs detectados
 sed -i "s/^DB_SERVER=.*/DB_SERVER=$HOST_IP/" .env
+sed -i "s/^DB_PASSWORD=.*/DB_PASSWORD=YourStrong@Passw0rd/" .env
+sed -i "s/^SQL_SA_PASSWORD=.*/SQL_SA_PASSWORD=YourStrong@Passw0rd/" .env
 sed -i "s/^REDIS_HOST=.*/REDIS_HOST=$HOST_IP/" .env
 sed -i "s/^CHROMA_HOST=.*/CHROMA_HOST=$HOST_IP/" .env
 

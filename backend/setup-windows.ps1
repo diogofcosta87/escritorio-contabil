@@ -42,6 +42,8 @@ $env:PYTHONPATH = $PROJECT_DIR
 Write-Host '`n[1/6] Configurando .env...' -ForegroundColor Cyan
 if (-not (Test-Path '.env')) { Copy-Item '.env.example' '.env' }
 (Get-Content .env) -replace '^DB_SERVER=.*', 'DB_SERVER=localhost' | Set-Content .env
+(Get-Content .env) -replace '^DB_PASSWORD=.*', "DB_PASSWORD=$SA_PASS" | Set-Content .env
+(Get-Content .env) -replace '^SQL_SA_PASSWORD=.*', "SQL_SA_PASSWORD=$SA_PASS" | Set-Content .env
 (Get-Content .env) -replace '^REDIS_HOST=.*', 'REDIS_HOST=localhost' | Set-Content .env
 (Get-Content .env) -replace '^CHROMA_HOST=.*', 'CHROMA_HOST=localhost' | Set-Content .env
 Write-Host '  .env configurado (localhost)' -ForegroundColor Green

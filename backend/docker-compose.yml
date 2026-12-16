@@ -75,7 +75,10 @@ services:
       - DB_SERVER=sqlserver
       - DB_NAME=escritorio_contabil
       - DB_USER=sa
-      - DB_PASSWORD=YourStrong@Passw0rd
+      - DB_PASSWORD=${SQL_SA_PASSWORD}
+      - DB_DRIVER=ODBC Driver 18 for SQL Server
+      - DB_TRUST_SERVER_CERT=yes
+      - DB_ENCRYPT=yes
       - REDIS_HOST=redis
       - CHROMA_HOST=chroma
     depends_on:
@@ -104,7 +107,10 @@ services:
       - DB_SERVER=sqlserver
       - DB_NAME=escritorio_contabil
       - DB_USER=sa
-      - DB_PASSWORD=YourStrong@Passw0rd
+      - DB_PASSWORD=${SQL_SA_PASSWORD}
+      - DB_DRIVER=ODBC Driver 18 for SQL Server
+      - DB_TRUST_SERVER_CERT=yes
+      - DB_ENCRYPT=yes
       - REDIS_HOST=redis
       - CHROMA_HOST=chroma
       - OCR_USE_GPU=false
@@ -134,7 +140,10 @@ services:
       - DB_SERVER=sqlserver
       - DB_NAME=escritorio_contabil
       - DB_USER=sa
-      - DB_PASSWORD=YourStrong@Passw0rd
+      - DB_PASSWORD=${SQL_SA_PASSWORD}
+      - DB_DRIVER=ODBC Driver 18 for SQL Server
+      - DB_TRUST_SERVER_CERT=yes
+      - DB_ENCRYPT=yes
       - REDIS_HOST=redis
     depends_on:
       sqlserver:

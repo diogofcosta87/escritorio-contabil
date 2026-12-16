@@ -123,18 +123,14 @@ backend/
 ```bash
 # 1. Login
 curl -X POST http://localhost:8000/api/v1/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"username": "admin", "password": "senha123"}'
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  -d "username=admin&password=admin123"
 
-# Response: { "access_token": "...", "refresh_token": "...", "token_type": "bearer", "expires_in": 604800 }
+# Response: { "access_token": "...", "token_type": "bearer" }
 
 # 2. Usa access token
 curl -H "Authorization: Bearer <access_token>" http://localhost:8000/api/v1/clientes
 
-# 3. Refresh token (via cookie ou body)
-curl -X POST http://localhost:8000/api/v1/auth/refresh \
-  -H "Content-Type: application/json" \
-  -d '{"refresh_token": "<refresh_token>"}'
 ```
 
 ## 📚 Endpoints Principais

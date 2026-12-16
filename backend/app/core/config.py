@@ -1,5 +1,7 @@
 """Configurações da aplicação via variáveis de ambiente."""
 
+from urllib.parse import quote_plus
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -20,6 +22,14 @@ class Settings(BaseSettings):
 
     # Banco de dados (defina no .env: DATABASE_URL)
     database_url: str = ""
+    db_driver: str = "ODBC Driver 18 for SQL Server"
+    db_server: str = "localhost"
+    db_port: int = 1433
+    db_name: str = "escritorio_contabil"
+    db_user: str = "sa"
+    db_password: str = ""
+    db_trust_server_certificate: str = "yes"
+    db_encrypt: str = "yes"
 
     # Redis
     redis_host: str = "localhost"
@@ -56,3 +66,14 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+if not settings.database_url:
+    password = quote_plus(settings.db_password)
+    driver = quote_plus(settings.db_driver)
+    settings.database_url = (
+        f"mssql+aioodbc://{settings.db_user}:{password}"
+        f"@{settings.db_server}:{settings.db_port}/{settings.db_name}"
+        f"?driver={driver}"
+        f"&TrustServerCertificate={settings.db_trust_server_certificate}"
+        f"&Encrypt={settings.db_encrypt}"
+    )
