@@ -435,6 +435,13 @@ async function api(path, opts={}){
   return r.status === 204 ? null : r.json();
 }
 
+async function apiUpload(path, fd){
+  const r = await fetch(API+path, { method:'POST', headers:{'Authorization':'Bearer '+token}, body: fd });
+  if (r.status === 401){ logout(); throw new Error('Sessão expirada'); }
+  if (!r.ok){ let d={}; try{ d=await r.json(); }catch(e){} const m=Array.isArray(d.detail)? d.detail.map(x=>x.msg).join('; '): d.detail; throw new Error(m||('Erro '+r.status)); }
+  return r.json();
+}
+
 function logout(){
   token=''; currentUser='';
   localStorage.removeItem('token'); localStorage.removeItem('user');
@@ -900,8 +907,7 @@ $('#doc-save').onclick = async function(){
     fd.append('cliente_id', cliente_id);
     fd.append('tipo', $('#doc-tipo').value);
     fd.append('usar_ia', usar_ia ? 'true' : 'false');
-    const r = await fetch(API+'/api/v1/documentos', { method:'POST', headers:{'Authorization':'Bearer '+token}, body: fd });
-    if(!r.ok){ const d=await r.json().catch(()=>({})); const m=Array.isArray(d.detail)? d.detail.map(x=>x.msg).join('; '): d.detail; throw new Error(m||'Erro ao enviar'); }
+    const r = await apiUpload('/api/v1/documentos', fd);
     toast('Documento processado'); $('#doc-arquivo').value='';
     loadDocumentos();
   } catch(e){ alert(e.message); }
