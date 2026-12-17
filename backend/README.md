@@ -23,7 +23,7 @@ docker compose up -d --build
 docker compose exec api alembic upgrade head
 
 # 4. Cria superusuário inicial
-docker compose exec api python -m scripts.create_superuser
+docker compose exec api python -m app.scripts.create_superuser
 ```
 
 **Serviços disponíveis:**
@@ -240,6 +240,23 @@ alembic history
 - `obrigacoes` - Calendário único de obrigações
 - `documentos` - Documentos capturados + dados IA
 
+## 💰 Gerar honorários mensais
+
+Gera uma cobrança (`Honorarios AAAA-MM`, status `PENDENTE`) por cliente com
+`valor_honorario_mensal` e `vencimento_honorario_dia`, para o mês informado.
+Idempotente: não duplica se já existir. Ajusta o dia para o fim do mês quando
+necessário (ex.: dia 31 em fevereiro).
+
+```bash
+# só conta, não grava
+python -m app.scripts.gerar_honorarios --ano 2026 --mes 12 --dry-run
+# grava
+python -m app.scripts.gerar_honorarios --ano 2026 --mes 12
+```
+
+> Agendamento automático (Celery Beat) fica como próximo passo; por rode o
+> comando mensalmente (ou via script/agendador).
+
 ## ⚙️ Tasks Agendadas (Celery Beat)
 
 | Task | Frequência | Função |
@@ -299,7 +316,7 @@ services:
 
 ```bash
 # Cria superusuário
-python -m scripts.create_superuser
+python -m app.scripts.create_superuser
 
 # Popula dados de teste
 python -m scripts.seed_data
