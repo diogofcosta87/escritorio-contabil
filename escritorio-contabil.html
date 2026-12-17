@@ -416,8 +416,8 @@
 
 <script>
 const API = 'http://localhost:8000';
-let token = localStorage.getItem('token') || '';
-let currentUser = localStorage.getItem('user') || '';
+let token = sessionStorage.getItem('token') || '';
+let currentUser = sessionStorage.getItem('user') || '';
 
 const $ = (s, r=document) => r.querySelector(s);
 const show = (sel, on) => $(sel).classList.toggle('hidden', !on);
@@ -444,7 +444,7 @@ async function apiUpload(path, fd){
 
 function logout(){
   token=''; currentUser='';
-  localStorage.removeItem('token'); localStorage.removeItem('user');
+  sessionStorage.removeItem('token'); sessionStorage.removeItem('user');
   show('#auth-screen', true); show('#app-screen', false);
 }
 
@@ -465,10 +465,10 @@ $('#login-form').onsubmit = async (e)=>{
     if (!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.detail||'Login falhou'); }
     const j = await r.json();
     token = j.access_token;
-    localStorage.setItem('token', token);
+    sessionStorage.setItem('token', token);
     const me = await api('/api/v1/auth/me');
     currentUser = me.username || f.username.value;
-    localStorage.setItem('user', currentUser);
+    sessionStorage.setItem('user', currentUser);
     $('#user-chip').textContent = currentUser;
     show('#auth-screen', false); show('#app-screen', true);
     loadDashboard();
@@ -489,9 +489,9 @@ $('#register-form').onsubmit = async (e)=>{
     if (!r.ok){ const d=await r.json().catch(()=>({})); throw new Error(d.detail||'Cadastro falhou'); }
     const j = await r.json();
     token = j.access_token;
-    localStorage.setItem('token', token);
+    sessionStorage.setItem('token', token);
     currentUser = f.username.value;
-    localStorage.setItem('user', currentUser);
+    sessionStorage.setItem('user', currentUser);
     $('#user-chip').textContent = currentUser;
     show('#auth-screen', false); show('#app-screen', true);
     loadDashboard();
