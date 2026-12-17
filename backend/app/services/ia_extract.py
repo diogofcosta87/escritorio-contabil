@@ -49,7 +49,7 @@ def extract_with_ia(integracao, texto: str):
         payload = {"model": model, "max_tokens": 1024, "messages": [
             {"role": "user", "content": PROMPT + "\n\nDocumento:\n\n" + texto[:20000]}]}
     elif provider == "gemini":
-        model = model or "gemini-1.5-flash"
+        model = model or "gemini-2.5-flash"
         url = (base.rstrip("/") + "/models/" + model + ":generateContent") if base else (
             f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent")
         url += ("&" if "?" in url else "?") + "key=" + key
