@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import auth, clientes, cobrancas, integracoes, obrigacoes, documentos, pagamentos
+from app.api.v1 import auth, clientes, cobrancas, integracoes, obrigacoes, documentos, pagamentos, rascunhos
 from app.core.config import settings
 from app.db.session import check_database_connection
 
@@ -75,3 +75,4 @@ app.include_router(documentos.router, prefix="/api/v1/documentos", tags=["docume
 app.include_router(integracoes.router, prefix="/api/v1/integracoes", tags=["integracoes"])
 app.include_router(cobrancas.router, prefix="/api/v1/cobrancas", tags=["financeiro"])
 app.include_router(pagamentos.router, prefix="/api/v1/pagamentos", tags=["financeiro"])
+app.include_router(rascunhos.router, prefix="/api/v1/rascunhos", tags=["aprovacoes"])
