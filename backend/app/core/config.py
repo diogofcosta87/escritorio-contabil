@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     secret_key: str = ""
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
+    allow_self_registration: bool = False
+    max_upload_mb: int = 10
 
     # Banco de dados (defina no .env: DATABASE_URL)
     database_url: str = ""
@@ -66,6 +68,14 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+# Segurança: recusa iniciar sem SECRET_KEY forte (token nao pode ser falsificado)
+if (
+    not settings.secret_key
+    or len(settings.secret_key) < 32
+    or settings.secret_key.strip().lower() in {"***", "changeme", "secret", "password", "changeme123"}
+):
+    raise RuntimeError("SECRET_KEY ausente ou fraca: defina uma chave forte (>=32 caracteres) no .env antes de iniciar.")
 
 if not settings.database_url:
     password = quote_plus(settings.db_password)

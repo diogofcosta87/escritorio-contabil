@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_superuser, get_current_user
 from app.db.session import get_db
 from app.models.cliente import Cliente
 from app.schemas.cliente import ClienteCreate, ClienteResponse, ClienteUpdate
@@ -90,10 +90,10 @@ async def get_cliente(
 async def update_cliente(
     cliente_id: UUID,
     body: ClienteUpdate,
-    payload: Annotated[dict, Depends(get_current_user)],
+    payload: Annotated[dict, Depends(get_current_superuser)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Atualiza um cliente (parcial)."""
+    """Atualiza um cliente (parcial, somente superusuario)."""
     c = await _get(db, cliente_id)
     data = body.model_dump(exclude_unset=True)
     if not data:
@@ -116,10 +116,10 @@ async def update_cliente(
 @router.delete("/{cliente_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_cliente(
     cliente_id: UUID,
-    payload: Annotated[dict, Depends(get_current_user)],
+    payload: Annotated[dict, Depends(get_current_superuser)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
-    """Soft delete de cliente."""
+    """Soft delete de cliente (somente superusuario)."""
     c = await _get(db, cliente_id)
     c.deleted_at = datetime.now(timezone.utc)
     await log_evento(db, tipo="cliente", entidade="cliente", entidade_id=c.id, acao="EXCLUIR", detalhe=c.razao_social, usuario_id=UUID(payload["sub"]))

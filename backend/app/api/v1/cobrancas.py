@@ -13,12 +13,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_superuser, get_current_user
 from app.db.session import get_db
 from app.models.cliente import Cliente
 from app.models.cobranca import Cobranca
 from app.models.evento import Evento
-from app.schemas.cobranca import CobrancaCreate, CobrancaResponse, CobrancaUpdate, EventoResponse
+from app.schemas.cobranca import CobrancaCreate, CobrancaResponse, CobrancaUpdate, EventoResponse, normalizar_status
 from app.services.log import log_evento
 
 router = APIRouter()
@@ -68,7 +68,7 @@ def _resp(db, c: Cobranca) -> CobrancaResponse:
         canal=c.canal,
         observacoes=c.observacoes,
         dias_para_vencimento=dias,
-        degrau=_degrau(dias) if c.status != "PAGO" else "Pago",
+        degrau=_degrau(dias) if str(c.status).upper() != "PAGO" else "Pago",
         created_at=c.created_at,
         updated_at=c.updated_at,
     )
@@ -87,7 +87,7 @@ async def regua(
 ):
     """Regua de cobranca: pendentes por degrau + resumo (nao inclui pagas)."""
     hoje = date.today()
-    res = await db.execute(select(Cobranca).where(Cobranca.deleted_at.is_(None), Cobranca.status != "PAGO"))
+    res = await db.execute(select(Cobranca).where(Cobranca.deleted_at.is_(None)))
     itens = res.scalars().all()
     por_degrau: dict[str, float] = {}
     atrasado = 0.0
@@ -95,7 +95,7 @@ async def regua(
     lista = []
     for c in itens:
         r = await _to_response(db, c)
-        if r.status == "PAGO":
+        if str(r.status).upper() == "PAGO":
             continue
         if r.dias_para_vencimento is not None and r.dias_para_vencimento < 0:
             atrasado += float(c.valor)
@@ -127,6 +127,7 @@ async def list_cobrancas(
     if cliente_id:
         q = q.where(Cobranca.cliente_id == cliente_id)
     if status:
+        status = normalizar_status(status)
         q = q.where(Cobranca.status == status)
     q = q.order_by(Cobranca.data_vencimento).limit(limit).offset(offset)
     rows = (await db.execute(q)).scalars().all()
@@ -191,7 +192,7 @@ async def update_cobranca(
 @router.delete("/{cobranca_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["financeiro"])
 async def delete_cobranca(
     cobranca_id: UUID,
-    payload: Annotated[dict, Depends(get_current_user)],
+    payload: Annotated[dict, Depends(get_current_superuser)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     c = await _get(db, cobranca_id)

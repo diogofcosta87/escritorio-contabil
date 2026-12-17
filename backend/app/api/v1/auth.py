@@ -8,6 +8,7 @@ from pydantic import BaseModel, EmailStr, field_validator
 from sqlalchemy import select
 
 from app.api.deps import get_current_user
+from app.core.config import settings
 from app.core.security import create_access_token, hash_password, verify_password
 from app.db.session import AsyncSessionLocal
 from app.models.usuario import Usuario
@@ -33,7 +34,12 @@ class RegisterRequest(BaseModel):
 
 @router.post("/register", tags=["auth"], response_model=dict)
 async def register(body: RegisterRequest):
-    """Cadastra um novo usuario (perfil ATENDIMENTO, nao superuser)."""
+    """Cadastra um novo usuario (perfil ATENDIMENTO, nao superuser).
+
+    Desabilitado por padrão: criação de usuário é feita por superusuario/script.
+    """
+    if not getattr(settings, "allow_self_registration", False):
+        raise HTTPException(status_code=403, detail="Cadastro publico desabilitado")
     async with AsyncSessionLocal() as session:
         resultado = await session.execute(select(Usuario).where(Usuario.username == body.username))
         if resultado.scalar_one_or_none():

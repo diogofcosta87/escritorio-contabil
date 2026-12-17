@@ -16,7 +16,8 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, s
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_superuser, get_current_user
+from app.core.config import settings
 from app.db.session import get_db
 from app.models.cliente import Cliente
 from app.models.documento import Documento
@@ -31,6 +32,9 @@ router = APIRouter()
 
 DOCS_DIR = os.environ.get("DOCUMENTS_DIR", r"C:\Projetos\documentos")
 os.makedirs(DOCS_DIR, exist_ok=True)
+
+ALLOWED_EXT = {".pdf", ".png", ".jpg", ".jpeg", ".txt", ".docx", ".xlsx"}
+MAX_UPLOAD_BYTES = settings.max_upload_mb * 1024 * 1024
 
 
 async def _get(db: AsyncSession, doc_id: UUID) -> Documento:
@@ -137,17 +141,26 @@ async def upload_documento(
             raise HTTPException(status_code=500, detail=f"Erro ao consultar integracao: {e}")
         if not integracao:
             raise HTTPException(status_code=400, detail="Nenhuma integracao de IA ativa. Cadastre/ative na aba Integracao ou desmarque a opcao.")
-    ext = os.path.splitext(file.filename or "")[1] or ".bin"
+    ext = os.path.splitext(file.filename or "")[1].lower() or ".bin"
+    if ext not in ALLOWED_EXT:
+        raise HTTPException(status_code=415, detail="Tipo de arquivo nao permitido")
     stored = f"{uuid.uuid4().hex}{ext}"
     dest = os.path.join(DOCS_DIR, stored)
     size = 0
-    with open(dest, "wb") as f:
-        while True:
-            chunk = await file.read(1024 * 1024)
-            if not chunk:
-                break
-            f.write(chunk)
-            size += len(chunk)
+    try:
+        with open(dest, "wb") as f:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail="Arquivo maior que o limite permitido")
+                f.write(chunk)
+    except HTTPException:
+        if os.path.exists(dest):
+            os.remove(dest)
+        raise
     d = Documento(
         cliente_id=cliente_id, tipo=tipo, arquivo_original=file.filename or stored,
         arquivo_path=stored, mime=file.content_type, tamanho=size,
@@ -201,7 +214,7 @@ async def retry_documento(
 @router.delete("/{doc_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["documentos"])
 async def delete_documento(
     doc_id: UUID,
-    payload: Annotated[dict, Depends(get_current_user)],
+    payload: Annotated[dict, Depends(get_current_superuser)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     d = await _get(db, doc_id)

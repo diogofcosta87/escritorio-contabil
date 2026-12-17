@@ -14,12 +14,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_superuser, get_current_user
 from app.db.session import get_db
 from app.models.evento import Evento
 from app.models.pagamento import Pagamento
 from app.schemas.cobranca import EventoResponse
-from app.schemas.pagamento import PagamentoCreate, PagamentoResponse, PagamentoUpdate
+from app.schemas.pagamento import PagamentoCreate, PagamentoResponse, PagamentoUpdate, normalizar_status
 from app.services.log import log_evento
 
 router = APIRouter()
@@ -60,7 +60,7 @@ def _resp(p: Pagamento) -> PagamentoResponse:
         data_pagamento=p.data_pagamento,
         observacoes=p.observacoes,
         dias_para_vencimento=dias,
-        degrau=_degrau(dias) if p.status != "PAGO" else "Pago",
+        degrau=_degrau(dias) if str(p.status).upper() != "PAGO" else "Pago",
         created_at=p.created_at,
         updated_at=p.updated_at,
     )
@@ -72,7 +72,7 @@ async def regua_pagamentos(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     """Resumo de vencimentos a pagar (nao inclui pagos)."""
-    res = await db.execute(select(Pagamento).where(Pagamento.deleted_at.is_(None), Pagamento.status != "PAGO"))
+    res = await db.execute(select(Pagamento).where(Pagamento.deleted_at.is_(None)))
     itens = res.scalars().all()
     por_degrau: dict[str, float] = {}
     total_pendente = 0.0
@@ -80,6 +80,8 @@ async def regua_pagamentos(
     lista = []
     for p in itens:
         r = _resp(p)
+        if str(r.status).upper() == "PAGO":
+            continue
         if r.dias_para_vencimento is not None and r.dias_para_vencimento < 0:
             atrasado += float(p.valor)
         total_pendente += float(p.valor)
@@ -103,6 +105,7 @@ async def list_pagamentos(
 ):
     q = select(Pagamento).where(Pagamento.deleted_at.is_(None))
     if status:
+        status = normalizar_status(status)
         q = q.where(Pagamento.status == status)
     q = q.order_by(Pagamento.data_vencimento).limit(limit).offset(offset)
     return [_resp(p) for p in (await db.execute(q)).scalars().all()]
@@ -162,7 +165,7 @@ async def update_pagamento(
 @router.delete("/{pagamento_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["financeiro"])
 async def delete_pagamento(
     pagamento_id: UUID,
-    payload: Annotated[dict, Depends(get_current_user)],
+    payload: Annotated[dict, Depends(get_current_superuser)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     p = await _get(db, pagamento_id)
