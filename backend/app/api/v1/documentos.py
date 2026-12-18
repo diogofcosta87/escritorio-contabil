@@ -177,8 +177,9 @@ async def upload_documento(
     db.add(d)
     await db.commit()
     await db.refresh(d)
-    await _processar(db, d, integracao)
+    d.ia_status = "PENDENTE" if integracao else "NAO_USADO"
     await db.commit()
+    process_document_task.delay(str(d.id))
     await log_evento(
         db, tipo="documento", entidade="documento", entidade_id=d.id,
         acao="CRIAR", detalhe=f"{d.arquivo_original} status={d.status} ia={d.ia_status}",

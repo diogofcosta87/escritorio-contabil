@@ -993,7 +993,7 @@ $('#doc-save').onclick = async function(){
     fd.append('tipo', $('#doc-tipo').value);
     fd.append('usar_ia', usar_ia ? 'true' : 'false');
     const r = await apiUpload('/api/v1/documentos', fd);
-    toast('Documento processado'); $('#doc-arquivo').value='';
+    toast('Documento enviado — processando...'); $('#doc-arquivo').value='';
     loadDocumentos();
   } catch(e){ alert(e.message); }
   btn.disabled=false;
