@@ -22,6 +22,12 @@ from app.agents import AGENTES_OBRIGACAO
 from app.models.obrigacao import Obrigacao
 from app.models.documento import Documento
 from app.services.document_ia import extract_document_text, classify_document_type
+from app.services.extract import extract_text
+from app.services.fields import extract_fields
+from app.services.ia_extract import extract_with_ia
+from app.models.integracao_ia import IntegracaoIA
+import os, json, uuid
+from datetime import datetime, timezone
 from app.services.ia_text import gerar_texto
 from app.services.ia_config import get_system_integracao
 
@@ -197,7 +203,7 @@ def criar_rascunhos_atendimento():
                 ia = await get_system_integracao(db)
                 rows = (await db.execute(select(Documento).where(
                     Documento.deleted_at.is_(None),
-                    Documento.status.in_(["RECEBIDO", "PENDENTE"]),
+                    Documento.status.in_(["RECEBIDO", "PENDENTE", "PROCESSADO"]),
                 ))).scalars().all()
                 for d in rows:
                     existe = (await db.execute(select(Rascunho).where(
@@ -244,11 +250,53 @@ def criar_rascunhos_atendimento():
 
 @celery_app.task
 def process_document_task(documento_id: str) -> dict:
-    """Processa documento com IA."""
-    try:
-        return {"status": "ok", "documento_id": documento_id}
-    except Exception as exc:
-        return {"status": "error", "documento_id": documento_id, "erro": str(exc)}
+    """Processa documento: extrai texto, classifica e (se houver IA) valida.
+    Atualiza o documento (texto_extraido/dados_estruturados/campos/ia_status/status)."""
+
+    async def _run():
+        engine = create_async_engine(settings.database_url)
+        Session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        try:
+            async with Session() as db:
+                d = (await db.execute(select(Documento).where(
+                    Documento.id == uuid.UUID(documento_id), Documento.deleted_at.is_(None)
+                ))).scalar_one_or_none()
+                if not d:
+                    return {"status": "error", "documento_id": documento_id, "erro": "nao encontrado"}
+                integracao = None
+                if d.integracao_id:
+                    integracao = (await db.execute(select(IntegracaoIA).where(
+                        IntegracaoIA.id == d.integracao_id, IntegracaoIA.is_active == True
+                    ))).scalar_one_or_none()
+                docs_dir = os.environ.get("DOCUMENTS_DIR", r"C:\Projetos\documentos")
+                path = os.path.join(docs_dir, d.arquivo_path)
+                texto = ""
+                try:
+                    texto = extract_text(path, d.arquivo_original) or ""
+                except Exception:
+                    texto = ""
+                d.texto_extraido = texto or None
+                d.campos = json.dumps(extract_fields(texto, d.tipo), ensure_ascii=False) if (texto or "").strip() else None
+                if integracao is not None:
+                    if not texto:
+                        d.ia_status = "ERRO"; d.ia_erro = "Sem texto extraido para validacao"
+                    else:
+                        dados, err = extract_with_ia(integracao, texto)
+                        if err:
+                            d.ia_status = "ERRO"; d.ia_erro = err[:1000]
+                        else:
+                            d.ia_status = "OK"; d.ia_erro = None
+                            d.dados_estruturados = json.dumps(dados, ensure_ascii=False)
+                else:
+                    d.ia_status = "NAO_USADO"; d.ia_erro = None
+                d.status = "PROCESSADO" if (texto or d.dados_estruturados) else "ERRO"
+                d.updated_at = datetime.now(timezone.utc)
+                await db.commit()
+                return {"status": d.status, "documento_id": documento_id, "ia_status": d.ia_status}
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(_run())
 
 
 @celery_app.task

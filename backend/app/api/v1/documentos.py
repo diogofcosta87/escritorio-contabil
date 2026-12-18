@@ -27,6 +27,7 @@ from app.services.extract import extract_text
 from app.services.fields import extract_fields
 from app.services.ia_extract import extract_with_ia
 from app.services.log import log_evento
+from app.workers.document_processor import process_document_task
 
 router = APIRouter()
 
@@ -205,14 +206,11 @@ async def retry_documento(
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
     d = await _get(db, doc_id)
-    integracao = None
-    if d.integracao_id:
-        res = await db.execute(select(IntegracaoIA).where(IntegracaoIA.id == d.integracao_id, IntegracaoIA.is_active== True))
-        integracao = res.scalars().first()
-    await _processar(db, d, integracao)
+    d.ia_status = "PENDENTE"
     await db.commit()
+    process_document_task.delay(str(d.id))
     await log_evento(db, tipo="documento", entidade="documento", entidade_id=d.id, acao="REPROCESSAR",
-                    detalhe=f"status={d.status} ia={d.ia_status}", usuario_id=UUID(payload["sub"]))
+                    detalhe="enfileirado no worker", usuario_id=UUID(payload["sub"]))
     await db.commit()
     return _resp(d, await _nome_cliente(db, d.cliente_id), True)
 
