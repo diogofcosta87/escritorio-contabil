@@ -18,6 +18,8 @@ from app.core.config import settings
 from app.models.cliente import Cliente
 from app.models.cobranca import Cobranca
 from app.models.rascunho import Rascunho
+from app.agents import AGENTES_OBRIGACAO
+from app.models.obrigacao import Obrigacao
 
 # Janela (dias) da regua que gera rascunho: de atraso D+10 a D-30.
 JANELA_ATRASO = -10
@@ -33,6 +35,10 @@ celery_app.conf.beat_schedule = {
     "criar-rascunhos-diario": {
         "task": "app.workers.document_processor.criar_rascunhos_regra",
         "schedule": crontab(hour=8, minute=0),
+    },
+    "criar-rascunhos-agentes": {
+        "task": "app.workers.document_processor.criar_rascunhos_agentes",
+        "schedule": crontab(hour=9, minute=0),
     },
 }
 
@@ -81,6 +87,66 @@ def criar_rascunhos_regra():
                     db.add(Rascunho(
                         tipo="cobranca", cobranca_id=c.id, cliente=cli,
                         canal=r.get("canal"), degrau=r.get("degrau"),
+                        texto=r.get("texto"), status=r.get("status", "PENDENTE_APROVACAO"),
+                        enviado=bool(r.get("enviado", False)), created_by=None,
+                    ))
+                    criados += 1
+                await db.commit()
+            return {"criados": criados, "ignorados": ignorados, "hoje": hoje.isoformat()}
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(_run())
+
+
+JANELA_ATRASO_AG = -10
+JANELA_FUTURO_AG = 30
+
+
+@celery_app.task
+def criar_rascunhos_agentes():
+    """Cria rascunhos por setor (DP/Fiscal/Contabil/Gestao/Atendimento) a partir
+    de obrigacoes pendentes. Sem envio (PENDENTE_APROVACAO/enviado=False) e sem duplicar."""
+
+    async def _run():
+        engine = create_async_engine(settings.database_url)
+        Session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        criados = 0
+        ignorados = 0
+        try:
+            async with Session() as db:
+                hoje = date.today()
+                ini = hoje + timedelta(days=JANELA_ATRASO_AG)
+                fim = hoje + timedelta(days=JANELA_FUTURO_AG)
+                rows = (await db.execute(select(Obrigacao).where(
+                    Obrigacao.deleted_at.is_(None),
+                    Obrigacao.status == "PENDENTE",
+                    Obrigacao.setor_responsavel.in_(list(AGENTES_OBRIGACAO.keys())),
+                    Obrigacao.data_vencimento >= ini,
+                    Obrigacao.data_vencimento <= fim,
+                ))).scalars().all()
+                for o in rows:
+                    ag = AGENTES_OBRIGACAO.get(o.setor_responsavel)
+                    if not ag:
+                        continue
+                    existe = (await db.execute(select(Rascunho).where(
+                        Rascunho.obrigacao_id == o.id,
+                        Rascunho.status.in_(["PENDENTE_APROVACAO", "APROVADO"]),
+                    ))).scalar_one_or_none()
+                    if existe:
+                        ignorados += 1
+                        continue
+                    cli = (await db.execute(
+                        select(Cliente.razao_social).where(Cliente.id == o.cliente_id)
+                    )).scalar_one_or_none() or "Cliente"
+                    dias = (o.data_vencimento - hoje).days
+                    r = ag.rascunho_obrigacao(
+                        cliente=cli, valor=float(o.valor) if o.valor is not None else 0.0,
+                        vencimento=o.data_vencimento.isoformat(), dias=dias, descricao=o.descricao,
+                    )
+                    db.add(Rascunho(
+                        tipo=f"obrigacao_{o.setor_responsavel.lower()}", obrigacao_id=o.id,
+                        cobranca_id=None, cliente=cli, canal=r.get("canal"), degrau=r.get("degrau"),
                         texto=r.get("texto"), status=r.get("status", "PENDENTE_APROVACAO"),
                         enviado=bool(r.get("enviado", False)), created_by=None,
                     ))

@@ -14,14 +14,17 @@
 - Setup one-shot (PowerShell): `backend/setup-windows.ps1` (build + up + migrações + seed).
 - Monitor: Flower http://localhost:5555/flower (admin/admin).
 
-## Agendamentos (Beat) e rascunhos
-- `app/workers/document_processor.py`: tarefa `criar_rascunhos_regra` cria rascunhos
-  de cobrança a partir da régua (janela D+10 atrasado a D-30), SEM enviar
-  (sempre PENDENTE_APROVACAO / enviado=False) e sem duplicar.
-- Beat agenda `criar_rascunhos_diario` diário 08:00 (`beat_schedule`).
-- Rodar a tarefa na hora: `docker compose exec worker python -c "from app.workers.document_processor import criar_rascunhos_regra; print(criar_rascunhos_regra())"`.
-- Aprovar/recusar no painel (Rascunhos) — aprovado vira cobrança real; recusado sem efeito.
-  Nada envia sozinho (enviado=false).
+## Agentes de negócio (Financeiro + 5 por setor) e rascunhos
+- Financeiro: cobrancas (régua D+1/D+5/D+10 / D-3/D-7/D-30) → `criar_rascunhos_regra` (Beat 08:00).
+- Por setor (Obrigacoes.setor_responsavel): DP, Fiscal, Contabil, Gestão, Atendimento →
+  `criar_rascunhos_agentes` (Beat 09:00). Cada um usa template aprovado + degrau determinístico.
+- Regras: datas/valores/prazos = regra; IA só linguagem; efeito legal/fiscal = humano aprova;
+  NUNCA envia sozinho (rascunho PENDENTE_APROVACAO / enviado=False, sem duplicar).
+- `rascunhos.obrigacao_id` liga o rascunho à obrigação (migration 0010).
+- Rodar a tarefa na hora:
+  - `docker compose exec worker python -c "from app.workers.document_processor import criar_rascunhos_agentes; print(criar_rascunhos_agentes())"`
+  - (idem `criar_rascunhos_regra` para cobrancas)
+- Aprovar/recusar no painel (Rascunhos) — aprovado vira cobrança/obrigação real; recusado sem efeito.
 
 ## Caminhos / documentos (por ambiente)
 - `DOCUMENTS_DIR` é configurável (default no código: `C:\Projetos\documentos`).
@@ -37,4 +40,5 @@
 - `docker compose build api worker beat && docker compose up -d`
 - `docker compose exec api alembic upgrade head`
 - smoke: `/health`, login, `GET /api/v1/rascunhos?status=PENDENTE_APROVACAO`,
-  rodar `criar_rascunhos_regra` e conferir rascunhos (PENDENTE_APROVACAO/enviado=false).
+  rodar `criar_rascunhos_regra` e `criar_rascunhos_agentes` e conferir rascunhos
+  (PENDENTE_APROVACAO/enviado=false, sem duplicar).

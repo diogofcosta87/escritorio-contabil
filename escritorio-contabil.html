@@ -781,14 +781,19 @@ function isSuperuser(){
   }catch(e){ return false; }
 }
 
+function agenteDe(tipo){
+  const m={'cobranca':'Financeiro','obrigacao_dp':'DP','obrigacao_fiscal':'Fiscal','obrigacao_contabil':'Cont\u00e1bil','obrigacao_gestao':'Gest\u00e3o','obrigacao_atendimento':'Atendimento'};
+  return m[tipo] || '\u2014';
+}
+
 async function loadRascunhos(){
   try{
     const pode = isSuperuser();
     const l = await api('/api/v1/rascunhos?status=PENDENTE_APROVACAO');
     $('#rasc-sub').textContent = l.length + ' rascunho(s)';
     if (!l.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Sem rascunhos pendentes</b>A regua do Financeiro vai criar automaticamente.</div>'; return; }
-    $('#rasc-list').innerHTML = '<table><thead><tr><th>Cliente</th><th>Descrição</th><th>Degrau</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
-      l.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
+    $('#rasc-list').innerHTML = '<table><thead><tr><th>Cliente</th><th>Agente</th><th>Descrição</th><th>Degrau</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
+      l.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${agenteDe(x.tipo)}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
     l.forEach(function(x){
       document.querySelectorAll('#rasc-list [data-ap="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
         if(!confirm('Aprovar este rascunho? Vira cobranca real (envio segue a regra de envio).')) return;

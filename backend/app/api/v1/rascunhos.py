@@ -30,6 +30,7 @@ class RascunhoResponse(BaseModel):
     id: UUID
     tipo: str
     cobranca_id: UUID | None
+    obrigacao_id: UUID | None
     cliente: str
     canal: str | None
     degrau: str | None

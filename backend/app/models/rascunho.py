@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.mssql import UNIQUEIDENTIFIER
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -18,6 +18,9 @@ class Rascunho(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(UNIQUEIDENTIFIER(), primary_key=True, default=uuid.uuid4)
     tipo: Mapped[str] = mapped_column(String(30), nullable=False, server_default="mensagem")
     cobranca_id: Mapped[uuid.UUID | None] = mapped_column(UNIQUEIDENTIFIER(), nullable=True)
+    obrigacao_id: Mapped[uuid.UUID | None] = mapped_column(
+        UNIQUEIDENTIFIER(), ForeignKey("obrigacoes.id"), nullable=True, index=True
+    )
     cliente: Mapped[str] = mapped_column(String(255), nullable=False, server_default="")
     canal: Mapped[str | None] = mapped_column(String(30), nullable=True)
     degrau: Mapped[str | None] = mapped_column(String(30), nullable=True)
