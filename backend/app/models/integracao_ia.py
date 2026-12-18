@@ -22,6 +22,7 @@ class IntegracaoIA(Base, TimestampMixin):
     base_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     model: Mapped[str | None] = mapped_column(String(200), nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="1")
+    is_global: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
     aceite_termos: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
     aceite_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     aceite_por: Mapped[uuid.UUID | None] = mapped_column(UNIQUEIDENTIFIER(), nullable=True)

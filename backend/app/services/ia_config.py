@@ -9,7 +9,7 @@ async def get_system_integracao(db: AsyncSession):
     """Integracao global (oficina/admin), se existir."""
     res = await db.execute(
         select(IntegracaoIA).where(
-            IntegracaoIA.is_global.is_(True), IntegracaoIA.is_active.is_(True)
+            IntegracaoIA.is_global == True, IntegracaoIA.is_active == True
         ).limit(1)
     )
     return res.scalar_one_or_none()
@@ -22,7 +22,7 @@ async def get_ia_integracao(db: AsyncSession, user_id):
         return system
     res = await db.execute(
         select(IntegracaoIA).where(
-            IntegracaoIA.owner_id == user_id, IntegracaoIA.is_active.is_(True)
+            IntegracaoIA.owner_id == user_id, IntegracaoIA.is_active == True
         ).limit(1)
     )
     return res.scalar_one_or_none()

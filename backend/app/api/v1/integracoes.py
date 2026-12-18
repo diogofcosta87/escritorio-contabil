@@ -147,7 +147,7 @@ async def put_sistema(
     if not payload.get("superuser"):
         raise HTTPException(status_code=403, detail="Apenas admin pode definir a integracao do sistema")
     owner = _owner_id(payload)
-    res = await db.execute(select(IntegracaoIA).where(IntegracaoIA.is_global.is_(True)).limit(1))
+    res = await db.execute(select(IntegracaoIA).where(IntegracaoIA.is_global == True).limit(1))
     o = res.scalar_one_or_none()
     if o is None:
         o = IntegracaoIA(owner_id=owner, is_global=True)
