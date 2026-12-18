@@ -2,7 +2,8 @@
 """Define a INTEGRACAO GLOBAL (sistema/oficina) de IA com a chave NVIDIA.
 
 Roda no PC, com a API no ar (http://localhost:8000). Pede usuario/senha do ADMIN
-(ocultos) e a chave NVIDIA (oculta) e faz PUT /api/v1/integracoes/sistema.
+(ocultos) e a chave NVIDIA (oculta), seleciona o MELHOR modelo automaticamente
+(via GET /v1/models) e faz PUT /api/v1/integracoes/sistema.
 A chave nunca e impressa nem gravada no chat.
 """
 import getpass
@@ -13,6 +14,23 @@ import urllib.parse
 import urllib.request
 
 BASE = "http://localhost:8000"
+
+# Modelos fortes para tarefas gerais/agente, em ordem de preferencia.
+# Se um nao estiver disponivel no endpoint, o script usa o proximo da lista.
+PREFERRED_MODELS = [
+    "meta/llama-3.3-70b-instruct",
+    "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+    "openai/gpt-oss-120b",
+    "nvidia/llama-3.1-nemotron-ultra-253b-v1",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "meta/llama-3.1-70b-instruct",
+]
+DEFAULT_MODEL = "meta/llama-3.3-70b-instruct"
+
+# Trechos que indicam modelo NAO-conversador (embed/parse/etc) -> fora da escolha.
+NON_CHAT = ("embed", "embedder", "parse", "rerank", "speech", "tts", "whisper",
+            "image", "vision", "diffusion", "edit", "segment", "upscal",
+            "classif", "reward", "guard", "safety", "nemoguard")
 
 
 def request(method, path, payload=None, form=None, token=None):
@@ -39,6 +57,33 @@ def request(method, path, payload=None, form=None, token=None):
             return e.code, body
 
 
+def fetch_model_ids(api_key, base_url):
+    """Lista os ids de modelos do provider (GET {base_url}/models)."""
+    url = base_url.rstrip("/") + "/models"
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    })
+    with urllib.request.urlopen(req, timeout=20) as r:
+        data = json.loads(r.read().decode())
+    return [m.get("id") for m in data.get("data", []) if m.get("id")]
+
+
+def pick_best_model(api_key, base_url):
+    """Devolve (modelo, como). Escolhe o melhor disponivel; fallback para o default."""
+    try:
+        ids = fetch_model_ids(api_key, base_url)
+    except Exception as e:
+        return DEFAULT_MODEL, f"nao consegui listar ({type(e).__name__}); usei o default"
+    chat = [i for i in ids if not any(k in i.lower() for k in NON_CHAT)]
+    for p in PREFERRED_MODELS:
+        if p in chat:
+            return p, "escolhido da lista NVIDIA (preferencia)"
+    if chat:
+        return chat[0], "primeiro modelo de chat na lista NVIDIA"
+    return DEFAULT_MODEL, "lista sem modelo de chat; usei o default"
+
+
 def main():
     username = input("Usuário admin: ").strip()
     password = getpass.getpass("Senha admin: ")
@@ -56,14 +101,15 @@ def main():
     provider = input("Provider [gpt]: ").strip() or "gpt"
     base_url = input("Base URL (NVIDIA: https://integrate.api.nvidia.com/v1): ").strip() \
         or "https://integrate.api.nvidia.com/v1"
-    model = input("Model (ex.: meta/llama-3.1-70b-instruct): ").strip()
-    if not model:
-        print("Model e obrigatorio.")
-        sys.exit(1)
     api_key = getpass.getpass("Nova chave NVIDIA (oculta): ").strip()
     if not api_key:
         print("Chave vazia.")
         sys.exit(1)
+
+    print("\nSelecionando o melhor modelo automaticamente...")
+    model, how = pick_best_model(api_key, base_url)
+    print(f"  modelo escolhido: {model}")
+    print(f"  como: {how}")
 
     payload = {
         "provider": provider,
