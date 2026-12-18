@@ -14,10 +14,16 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column(
-        "integracoes_ia",
-        sa.Column("is_global", sa.Boolean(), nullable=False, server_default=sa.text("0")),
-    )
+    # idempotente: a coluna pode ter existido via DDL manual (antes da migração)
+    bind = op.get_bind()
+    existe = bind.execute(
+        sa.text("SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('integracoes_ia') AND name = 'is_global'")
+    ).scalar()
+    if not existe:
+        op.add_column(
+            "integracoes_ia",
+            sa.Column("is_global", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        )
 
 
 def downgrade() -> None:

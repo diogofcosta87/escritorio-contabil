@@ -1,0 +1,22 @@
+# .venv do host (layout Linux) não deve entrar no build
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.git/
+.gitignore
+.env
+.env.local
+.env.*
+!.env.example
+uploads/
+celerybeat-schedule
+*.log
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.docker/

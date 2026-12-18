@@ -206,6 +206,8 @@
           <svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 12h18M12 12v3"/></svg>Integração IA</button>
         <button data-view="financeiro">
           <svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M8 21v-3M16 21v-3"/></svg>Financeiro</button>
+        <button data-view="rascunhos">
+          <svg viewBox="0 0 24 24"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Rascunhos</button>
         <button data-view="log">
           <svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>Log</button>
         <button data-view="fundacao">
@@ -318,6 +320,11 @@
           <div id="pg-regua" style="margin-top:12px"></div>
           <div id="pg-list" style="margin-top:12px"></div>
         </div></div>
+      </section>
+
+      <section id="view-rascunhos" class="view hidden">
+        <div class="page-head"><div><h1>Rascunhos / Aprova&ccedil;&otilde;es</h1><p>Rascunhos gerados pela regua do Financeiro. Aprovados viram cobranca; recusados ficam sem efeito. Nada envia sozinho (enviado=false).</p></div></div>
+        <div class="card"><div class="card-head"><h2>Rascunhos pendentes</h2><span class="muted" id="rasc-sub">&mdash;</span></div><div class="card-body" id="rasc-list"><div class="empty">Carregando&hellip;</div></div></div>
       </section>
 
       <section id="view-log" class="view hidden">
@@ -513,6 +520,7 @@ $('#nav').onclick = (e)=>{
   if (btn.dataset.view === 'clientes') loadClientes();
   if (btn.dataset.view === 'integracao') loadIntegracoes();
   if (btn.dataset.view === 'financeiro') { loadFinanceiro(); loadPagamentos(); }
+  if (btn.dataset.view === 'rascunhos') loadRascunhos();
   if (btn.dataset.view === 'log') loadLog();
   if (btn.dataset.view === 'documentos') loadDocumentos();
   if (btn.dataset.view === 'fundacao') loadFundacao();
@@ -762,6 +770,40 @@ $('#cob-save').onclick = async function(){
   } catch(e){ alert(e.message); }
   btn.disabled=false;
 };
+function esc(s){ return String(s??'').replace(/[&<>"']/g, function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; }); }
+
+function isSuperuser(){
+  try{
+    const p = (token||'').split('.')[1];
+    if(!p) return false;
+    const j = JSON.parse(atob(p.replace(/-/g,'+').replace(/_/g,'/')));
+    return !!j.superuser;
+  }catch(e){ return false; }
+}
+
+async function loadRascunhos(){
+  try{
+    const pode = isSuperuser();
+    const l = await api('/api/v1/rascunhos?status=PENDENTE_APROVACAO');
+    $('#rasc-sub').textContent = l.length + ' rascunho(s)';
+    if (!l.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Sem rascunhos pendentes</b>A regua do Financeiro vai criar automaticamente.</div>'; return; }
+    $('#rasc-list').innerHTML = '<table><thead><tr><th>Cliente</th><th>Descrição</th><th>Degrau</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
+      l.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
+    l.forEach(function(x){
+      document.querySelectorAll('#rasc-list [data-ap="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
+        if(!confirm('Aprovar este rascunho? Vira cobranca real (envio segue a regra de envio).')) return;
+        try{ await api('/api/v1/rascunhos/'+x.id+'/aprovar', {method:'POST'}); toast('Aprovado'); loadRascunhos(); }
+        catch(e){ alert(e.message); }
+      }; });
+      document.querySelectorAll('#rasc-list [data-rc="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
+        if(!confirm('Recusar este rascunho? Sem efeito.')) return;
+        try{ await api('/api/v1/rascunhos/'+x.id+'/recusar', {method:'POST'}); toast('Recusado'); loadRascunhos(); }
+        catch(e){ alert(e.message); }
+      }; });
+    });
+  } catch(e){ $('#rasc-list').innerHTML = '<div class="empty"><b>Erro</b>' + e.message + '</div>'; }
+}
+
 async function loadLog(){
   try {
     const ev = await api('/api/v1/cobrancas/eventos');
