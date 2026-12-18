@@ -12,6 +12,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.deps import get_current_user
 from app.db.session import get_db
 from app.models.cliente import Cliente
+from app.models.rascunho import Rascunho
+from app.agents import AGENTES_OBRIGACAO
 from app.models.obrigacao import Obrigacao
 from app.schemas.obrigacao import ObrigacaoCreate, ObrigacaoResponse, ObrigacaoUpdate
 from app.services.log import log_evento
@@ -64,6 +66,7 @@ async def list_obrigacoes(
     payload: Annotated[dict, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     cliente_id: UUID | None = None,
+    setor_responsavel: str | None = None,
     status: str | None = None,
     tipo: str | None = None,
     vencimento_de: date | None = None,
@@ -75,6 +78,8 @@ async def list_obrigacoes(
     q = select(Obrigacao).where(Obrigacao.deleted_at.is_(None))
     if cliente_id:
         q = q.where(Obrigacao.cliente_id == cliente_id)
+    if setor_responsavel:
+        q = q.where(Obrigacao.setor_responsavel == setor_responsavel)
     if status:
         q = q.where(Obrigacao.status == status)
     if tipo:
@@ -107,6 +112,36 @@ async def create_obrigacao(
     await log_evento(db, tipo="obrigacao", entidade="obrigacao", entidade_id=o.id, acao="CRIAR", detalhe=o.descricao, usuario_id=UUID(payload["sub"]))
     await db.commit()
     return await _to_response(db, await _get(db, o.id))
+
+
+@router.get("/regua", tags=["obrigacoes"])
+async def regua_obrigacoes(
+    payload: Annotated[dict, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Régua por setor: obrigacoes pendentes com o rascunho (status) correspondente."""
+    hoje = date.today()
+    setores = list(AGENTES_OBRIGACAO.keys())
+    rows = (await db.execute(select(Obrigacao).where(
+        Obrigacao.deleted_at.is_(None),
+        Obrigacao.status == "PENDENTE",
+        Obrigacao.setor_responsavel.in_(setores),
+    ))).scalars().all()
+    out = []
+    for o in rows:
+        r = (await db.execute(select(Rascunho).where(
+            Rascunho.obrigacao_id == o.id,
+            Rascunho.status.in_(["PENDENTE_APROVACAO", "APROVADO"]),
+        ))).scalar_one_or_none()
+        out.append({
+            "setor": o.setor_responsavel,
+            "id": str(o.id),
+            "descricao": o.descricao,
+            "vencimento": o.data_vencimento.isoformat(),
+            "dias": (o.data_vencimento - hoje).days,
+            "rascunho": ({"id": str(r.id), "status": r.status, "texto_ia": r.texto_ia} if r else None),
+        })
+    return out
 
 
 @router.get("/{obrigacao_id}", response_model=ObrigacaoResponse, tags=["obrigacoes"])
