@@ -25,6 +25,7 @@ class RascunhoCreate(BaseModel):
     degrau: str | None = None
     texto: str
     texto_ia: bool = False
+    documento_id: UUID | None = None
 
 
 class RascunhoResponse(BaseModel):
@@ -39,6 +40,7 @@ class RascunhoResponse(BaseModel):
     status: str
     enviado: bool
     texto_ia: bool
+    documento_id: UUID | None
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)

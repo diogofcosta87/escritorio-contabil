@@ -20,6 +20,8 @@ from app.models.cobranca import Cobranca
 from app.models.rascunho import Rascunho
 from app.agents import AGENTES_OBRIGACAO
 from app.models.obrigacao import Obrigacao
+from app.models.documento import Documento
+from app.services.document_ia import extract_document_text, classify_document_type
 from app.services.ia_text import gerar_texto
 from app.services.ia_config import get_system_integracao
 
@@ -41,6 +43,10 @@ celery_app.conf.beat_schedule = {
     "criar-rascunhos-agentes": {
         "task": "app.workers.document_processor.criar_rascunhos_agentes",
         "schedule": crontab(hour=9, minute=0),
+    },
+    "criar-rascunhos-atendimento": {
+        "task": "app.workers.document_processor.criar_rascunhos_atendimento",
+        "schedule": crontab(hour=10, minute=0),
     },
 }
 
@@ -169,6 +175,67 @@ def criar_rascunhos_agentes():
                     criados += 1
                 await db.commit()
             return {"criados": criados, "ignorados": ignorados, "hoje": hoje.isoformat()}
+        finally:
+            await engine.dispose()
+
+    return asyncio.run(_run())
+
+
+@celery_app.task
+def criar_rascunhos_atendimento():
+    """Atendimento via documentos: para cada documento recebido/pendente sem
+    rascunho, cria rascunho de resposta ao cliente (IA le/classifica, fallback
+    template). Sem envio (PENDENTE_APROVACAO/enviado=False) e sem duplicar."""
+
+    async def _run():
+        engine = create_async_engine(settings.database_url)
+        Session = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+        criados = 0
+        ignorados = 0
+        try:
+            async with Session() as db:
+                ia = await get_system_integracao(db)
+                rows = (await db.execute(select(Documento).where(
+                    Documento.deleted_at.is_(None),
+                    Documento.status.in_(["RECEBIDO", "PENDENTE"]),
+                ))).scalars().all()
+                for d in rows:
+                    existe = (await db.execute(select(Rascunho).where(
+                        Rascunho.documento_id == d.id,
+                        Rascunho.status.in_(["PENDENTE_APROVACAO", "APROVADO"]),
+                    ))).scalar_one_or_none()
+                    if existe:
+                        ignorados += 1
+                        continue
+                    cli = (await db.execute(
+                        select(Cliente.razao_social).where(Cliente.id == d.cliente_id)
+                    )).scalar_one_or_none() or "Cliente"
+                    texto_doc = d.texto_extraido or ""
+                    if not texto_doc:
+                        try:
+                            texto_doc = extract_document_text(d.arquivo_path) or ""
+                        except Exception:
+                            texto_doc = ""
+                    tipo_doc = classify_document_type(texto_doc) if texto_doc else "OUTRO"
+                    base = (f"Olá {cli}, recebemos seu documento ({tipo_doc}). "
+                            "Já estamos analisando e retornaremos com o andamento. "
+                            "Se já enviou por outro canal, desconsidere esta mensagem.")
+                    texto = base; texto_ia = False
+                    if ia is not None:
+                        _gen = gerar_texto(ia, cliente=cli, valor=0.0, vencimento="—",
+                            degrau="Novo documento", descricao=f"Documento {tipo_doc}",
+                            base_texto=base)
+                        if _gen: texto = _gen; texto_ia = True
+                    db.add(Rascunho(
+                        tipo="atendimento_documento", documento_id=d.id, cobranca_id=None,
+                        obrigacao_id=None, cliente=cli, canal="whatsapp/email",
+                        degrau="Novo documento", texto=texto,
+                        status="PENDENTE_APROVACAO", enviado=False, texto_ia=texto_ia,
+                        created_by=None,
+                    ))
+                    criados += 1
+                await db.commit()
+            return {"criados": criados, "ignorados": ignorados}
         finally:
             await engine.dispose()
 

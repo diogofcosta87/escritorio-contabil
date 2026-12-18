@@ -21,6 +21,9 @@ class Rascunho(Base, TimestampMixin):
     obrigacao_id: Mapped[uuid.UUID | None] = mapped_column(
         UNIQUEIDENTIFIER(), ForeignKey("obrigacoes.id"), nullable=True, index=True
     )
+    documento_id: Mapped[uuid.UUID | None] = mapped_column(
+        UNIQUEIDENTIFIER(), ForeignKey("documentos.id"), nullable=True, index=True
+    )
     cliente: Mapped[str] = mapped_column(String(255), nullable=False, server_default="")
     canal: Mapped[str | None] = mapped_column(String(30), nullable=True)
     degrau: Mapped[str | None] = mapped_column(String(30), nullable=True)
