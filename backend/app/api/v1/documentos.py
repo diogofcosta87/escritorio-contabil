@@ -132,15 +132,21 @@ async def upload_documento(
     integracao = None
     if usar_ia:
         try:
+            # prefere a integracao GLOBAL (sistema/oficina); senao, a do proprio usuario
             rows = (await db.execute(
-                select(IntegracaoIA).where(IntegracaoIA.owner_id == sub, IntegracaoIA.is_active== True)
+                select(IntegracaoIA).where(IntegracaoIA.is_global.is_(True), IntegracaoIA.is_active == True)
                 .order_by(IntegracaoIA.created_at.desc())
             )).scalars().all()
+            if not rows:
+                rows = (await db.execute(
+                    select(IntegracaoIA).where(IntegracaoIA.owner_id == sub, IntegracaoIA.is_active == True)
+                    .order_by(IntegracaoIA.created_at.desc())
+                )).scalars().all()
             integracao = rows[0] if rows else None
         except Exception as e:
             raise HTTPException(status_code=500, detail=f"Erro ao consultar integracao: {e}")
         if not integracao:
-            raise HTTPException(status_code=400, detail="Nenhuma integracao de IA ativa. Cadastre/ative na aba Integracao ou desmarque a opcao.")
+            raise HTTPException(status_code=400, detail="Nenhuma integracao de IA ativa (sistema ou usuario). Cadastre/ative na aba Integracao ou desmarque a opcao.")
     ext = os.path.splitext(file.filename or "")[1].lower() or ".bin"
     if ext not in ALLOWED_EXT:
         raise HTTPException(status_code=415, detail="Tipo de arquivo nao permitido")

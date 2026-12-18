@@ -135,3 +135,36 @@ async def delete_integracao(
     await db.delete(o)
     await db.commit()
     return None
+
+
+@router.put("/sistema", response_model=IntegracaoResponse, tags=["integracoes"])
+async def put_sistema(
+    body: IntegracaoCreate,
+    payload: Annotated[dict, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    """Cria/atualiza a integracao GLOBAL (sistema/oficina). Apenas admin."""
+    if not payload.get("superuser"):
+        raise HTTPException(status_code=403, detail="Apenas admin pode definir a integracao do sistema")
+    owner = _owner_id(payload)
+    res = await db.execute(select(IntegracaoIA).where(IntegracaoIA.is_global.is_(True)).limit(1))
+    o = res.scalar_one_or_none()
+    if o is None:
+        o = IntegracaoIA(owner_id=owner, is_global=True)
+        db.add(o)
+    o.provider = body.provider
+    o.api_key_enc = encrypt(body.api_key)
+    o.model = body.model
+    o.base_url = body.base_url
+    o.is_global = True
+    o.is_active = True
+    o.aceite_termos = True
+    o.aceite_em = datetime.now(timezone.utc)
+    o.aceite_por = owner
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=409, detail="Nao foi possivel salvar a integracao do sistema")
+    await db.refresh(o)
+    return _resp(o)
