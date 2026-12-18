@@ -45,3 +45,11 @@ docker compose exec api python -m app.scripts.create_superuser   # se ainda nao 
 - `/health`, login, `GET /api/v1/rascunhos?status=PENDENTE_APROVACAO`.
 - Subir um documento (upload) → PROCESSADO + texto → Atendimento gera rascunho de resposta.
 - Rodar tarefas na hora (`criar_rascunhos_regra/agentes/atendimento`) e conferir rascunhos (sem auto-send, idempotente).
+
+## Produção: override + proxy + backup
+- Override prod: `docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d`
+  (restart policies, DEBUG=false, Flower não exposto publicamente).
+- Proxy HTTPS: copiar `deploy/Caddyfile` para `/etc/caddy/Caddyfile` (domínio + IP do serviço `api`);
+  Caddy faz TLS automático. Flower só via SSH/VPN (não publicar).
+- Backup automático: `backend/scripts/backup.sh` (dump SQL + tar uploads, retenção 14 dias);
+  agendar via cron/systemd timer (ex.: diário 03:00). Testar restore antes de ir a produção.

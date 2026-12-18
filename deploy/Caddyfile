@@ -1,0 +1,22 @@
+# Proxy reverso (Caddy) com HTTPS automatico — /etc/caddy/Caddyfile no servidor
+# Substitua o dominio e o IP/porta do api (servico `api` do compose, porta 8000).
+{
+  email admin@seu dominio.br
+}
+
+api.seu dominio.br {
+    reverse proxy api:8000
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+    }
+}
+
+# Flower (acesso restrito via SSH tunnel/VPN, nao expor publicamente):
+# flower.seu dominio.br {
+#     reverse proxy flower:5555
+#     basicauth {
+#         admin SENHA_FORTE
+#     }
+# }

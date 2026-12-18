@@ -1,0 +1,23 @@
+# Override de produção (usar com o base): docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Requer .env com SECRET_KEY forte, SQL_SA_PASSWORD etc (ver docs/DEPLOY.md).
+services:
+  api:
+    restart: unless-stopped
+    environment:
+      DEBUG: "false"
+    # sem porta publica direta (fica atrás do proxy)
+  worker:
+    restart: unless-stopped
+  beat:
+    restart: unless-stopped
+  flower:
+    restart: unless-stopped
+    ports: []            # Flower nao exposto publicamente (acesso interno/SSH tunnel)
+  sqlserver:
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+  redis:
+    restart: unless-stopped
+  chroma:
+    restart: unless-stopped
