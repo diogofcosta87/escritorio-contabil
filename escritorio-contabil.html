@@ -801,7 +801,7 @@ function renderRascunhos(l){
   if (!l.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Sem rascunhos pendentes</b>A regua vai criar automaticamente.</div>'; return; }
   if (!filt.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Nenhum neste filtro</b></div>'; return; }
   $('#rasc-list').innerHTML = '<table><thead><tr><th>Cliente</th><th>Agente</th><th>Descrição</th><th>Degrau</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
-    filt.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${agenteDe(x.tipo)}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
+    filt.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${agenteDe(x.tipo)}${x.texto_ia?' <span class="badge b-auto">IA</span>':''}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
   filt.forEach(function(x){
     document.querySelectorAll('#rasc-list [data-ap="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
       if(!confirm('Aprovar este rascunho? Vira cobranca real (envio segue a regra de envio).')) return;

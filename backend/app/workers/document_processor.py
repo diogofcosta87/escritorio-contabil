@@ -20,6 +20,8 @@ from app.models.cobranca import Cobranca
 from app.models.rascunho import Rascunho
 from app.agents import AGENTES_OBRIGACAO
 from app.models.obrigacao import Obrigacao
+from app.services.ia_text import gerar_texto
+from app.services.ia_config import get_system_integracao
 
 # Janela (dias) da regua que gera rascunho: de atraso D+10 a D-30.
 JANELA_ATRASO = -10
@@ -59,6 +61,7 @@ def criar_rascunhos_regra():
         ignorados = 0
         try:
             async with Session() as db:
+                ia = await get_system_integracao(db)
                 hoje = date.today()
                 ini = hoje + timedelta(days=JANELA_ATRASO)
                 fim = hoje + timedelta(days=JANELA_FUTURO)
@@ -84,11 +87,17 @@ def criar_rascunhos_regra():
                         cliente=cli, valor=float(c.valor),
                         vencimento=c.data_vencimento.isoformat(), dias=dias,
                     )
+                    texto = r.get("texto"); texto_ia = False
+                    if ia is not None:
+                        _gen = gerar_texto(ia, cliente=cli, valor=float(c.valor),
+                            vencimento=c.data_vencimento.isoformat(), degrau=(r.get("degrau") or ""),
+                            descricao=c.descricao or "", base_texto=r.get("texto"))
+                        if _gen: texto = _gen; texto_ia = True
                     db.add(Rascunho(
                         tipo="cobranca", cobranca_id=c.id, cliente=cli,
-                        canal=r.get("canal"), degrau=r.get("degrau"),
-                        texto=r.get("texto"), status=r.get("status", "PENDENTE_APROVACAO"),
-                        enviado=bool(r.get("enviado", False)), created_by=None,
+                        canal=r.get("canal"), degrau=(r.get("degrau") or ""),
+                        texto=texto, status=r.get("status", "PENDENTE_APROVACAO"),
+                        enviado=bool(r.get("enviado", False)), texto_ia=texto_ia, created_by=None,
                     ))
                     criados += 1
                 await db.commit()
@@ -115,6 +124,7 @@ def criar_rascunhos_agentes():
         ignorados = 0
         try:
             async with Session() as db:
+                ia = await get_system_integracao(db)
                 hoje = date.today()
                 ini = hoje + timedelta(days=JANELA_ATRASO_AG)
                 fim = hoje + timedelta(days=JANELA_FUTURO_AG)
@@ -144,11 +154,17 @@ def criar_rascunhos_agentes():
                         cliente=cli, valor=float(o.valor) if o.valor is not None else 0.0,
                         vencimento=o.data_vencimento.isoformat(), dias=dias, descricao=o.descricao,
                     )
+                    texto = r.get("texto"); texto_ia = False
+                    if ia is not None:
+                        _gen = gerar_texto(ia, cliente=cli, valor=float(o.valor) if o.valor is not None else 0.0,
+                            vencimento=o.data_vencimento.isoformat(), degrau=(r.get("degrau") or ""),
+                            descricao=o.descricao, base_texto=r.get("texto"))
+                        if _gen: texto = _gen; texto_ia = True
                     db.add(Rascunho(
                         tipo=f"obrigacao_{o.setor_responsavel.lower()}", obrigacao_id=o.id,
-                        cobranca_id=None, cliente=cli, canal=r.get("canal"), degrau=r.get("degrau"),
-                        texto=r.get("texto"), status=r.get("status", "PENDENTE_APROVACAO"),
-                        enviado=bool(r.get("enviado", False)), created_by=None,
+                        cobranca_id=None, cliente=cli, canal=r.get("canal"), degrau=(r.get("degrau") or ""),
+                        texto=texto, status=r.get("status", "PENDENTE_APROVACAO"),
+                        enviado=bool(r.get("enviado", False)), texto_ia=texto_ia, created_by=None,
                     ))
                     criados += 1
                 await db.commit()

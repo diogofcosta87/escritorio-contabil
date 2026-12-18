@@ -27,6 +27,7 @@ class Rascunho(Base, TimestampMixin):
     texto: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[str] = mapped_column(String(30), nullable=False, server_default="PENDENTE_APROVACAO")
     enviado: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
+    texto_ia: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default="0")
     aprovado_em: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     aprovado_por: Mapped[uuid.UUID | None] = mapped_column(UNIQUEIDENTIFIER(), nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(UNIQUEIDENTIFIER(), nullable=True)

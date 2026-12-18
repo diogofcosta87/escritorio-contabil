@@ -24,6 +24,7 @@ class RascunhoCreate(BaseModel):
     canal: str | None = None
     degrau: str | None = None
     texto: str
+    texto_ia: bool = False
 
 
 class RascunhoResponse(BaseModel):
@@ -37,6 +38,7 @@ class RascunhoResponse(BaseModel):
     texto: str
     status: str
     enviado: bool
+    texto_ia: bool
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
