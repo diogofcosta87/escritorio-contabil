@@ -324,7 +324,7 @@
 
       <section id="view-rascunhos" class="view hidden">
         <div class="page-head"><div><h1>Rascunhos / Aprova&ccedil;&otilde;es</h1><p>Rascunhos gerados pela regua do Financeiro. Aprovados viram cobranca; recusados ficam sem efeito. Nada envia sozinho (enviado=false).</p></div></div>
-        <div class="card"><div class="card-head"><h2>Rascunhos pendentes</h2><span class="muted" id="rasc-sub">&mdash;</span></div><div class="card-body" id="rasc-list"><div class="empty">Carregando&hellip;</div></div></div>
+        <div class="card"><div class="card-head"><h2>Rascunhos pendentes</h2><span class="muted" id="rasc-sub">&mdash;</span></div><div style="padding:10px 16px 0"><label class="muted">Filtrar por agente:</label> <select id="rasc-filtro"><option value="all">Todos</option><option value="Financeiro">Financeiro</option><option value="DP">DP</option><option value="Fiscal">Fiscal</option><option value="Contábil">Contábil</option><option value="Gestão">Gestão</option><option value="Atendimento">Atendimento</option></select></div><div class="card-body" id="rasc-list"><div class="empty">Carregando&hellip;</div></div></div>
       </section>
 
       <section id="view-log" class="view hidden">
@@ -788,26 +788,34 @@ function agenteDe(tipo){
 
 async function loadRascunhos(){
   try{
-    const pode = isSuperuser();
     const l = await api('/api/v1/rascunhos?status=PENDENTE_APROVACAO');
-    $('#rasc-sub').textContent = l.length + ' rascunho(s)';
-    if (!l.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Sem rascunhos pendentes</b>A regua do Financeiro vai criar automaticamente.</div>'; return; }
-    $('#rasc-list').innerHTML = '<table><thead><tr><th>Cliente</th><th>Agente</th><th>Descrição</th><th>Degrau</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
-      l.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${agenteDe(x.tipo)}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
-    l.forEach(function(x){
-      document.querySelectorAll('#rasc-list [data-ap="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
-        if(!confirm('Aprovar este rascunho? Vira cobranca real (envio segue a regra de envio).')) return;
-        try{ await api('/api/v1/rascunhos/'+x.id+'/aprovar', {method:'POST'}); toast('Aprovado'); loadRascunhos(); }
-        catch(e){ alert(e.message); }
-      }; });
-      document.querySelectorAll('#rasc-list [data-rc="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
-        if(!confirm('Recusar este rascunho? Sem efeito.')) return;
-        try{ await api('/api/v1/rascunhos/'+x.id+'/recusar', {method:'POST'}); toast('Recusado'); loadRascunhos(); }
-        catch(e){ alert(e.message); }
-      }; });
-    });
+    window.__rasc = l || [];
+    renderRascunhos(window.__rasc);
   } catch(e){ $('#rasc-list').innerHTML = '<div class="empty"><b>Erro</b>' + e.message + '</div>'; }
 }
+function renderRascunhos(l){
+  const f = ($('#rasc-filtro') ? $('#rasc-filtro').value : 'all');
+  const filt = (f==='all') ? l : l.filter(x=>agenteDe(x.tipo)===f);
+  const pode = isSuperuser();
+  $('#rasc-sub').textContent = filt.length + ' de ' + l.length + ' pendente(s)' + (f!=='all'?' (filtro)':'');
+  if (!l.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Sem rascunhos pendentes</b>A regua vai criar automaticamente.</div>'; return; }
+  if (!filt.length){ $('#rasc-list').innerHTML = '<div class="empty"><b>Nenhum neste filtro</b></div>'; return; }
+  $('#rasc-list').innerHTML = '<table><thead><tr><th>Cliente</th><th>Agente</th><th>Descrição</th><th>Degrau</th><th>Status</th><th>Ação</th></tr></thead><tbody>' +
+    filt.map(x=>`<tr><td>${esc(x.cliente)}</td><td>${agenteDe(x.tipo)}</td><td>${(x.texto||'').slice(0,120)}&hellip;</td><td><span class="badge b-auto">${x.degrau||'&mdash;'}</span></td><td><span class="badge b-pend">${x.status}</span></td><td>${pode?('<button class="btn-ghost link-btn" data-ap="'+x.id+'">Aprovar</button> <button class="btn-ghost link-btn" data-rc="'+x.id+'">Recusar</button>'):'<span class="muted">somente admin</span>'}</td></tr>`).join('') + '</tbody></table>';
+  filt.forEach(function(x){
+    document.querySelectorAll('#rasc-list [data-ap="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
+      if(!confirm('Aprovar este rascunho? Vira cobranca real (envio segue a regra de envio).')) return;
+      try{ await api('/api/v1/rascunhos/'+x.id+'/aprovar', {method:'POST'}); toast('Aprovado'); loadRascunhos(); }
+      catch(e){ alert(e.message); }
+    }; });
+    document.querySelectorAll('#rasc-list [data-rc="'+x.id+'"]').forEach(function(b){ b.onclick = async function(){
+      if(!confirm('Recusar este rascunho? Sem efeito.')) return;
+      try{ await api('/api/v1/rascunhos/'+x.id+'/recusar', {method:'POST'}); toast('Recusado'); loadRascunhos(); }
+      catch(e){ alert(e.message); }
+    }; });
+  });
+}
+$('#rasc-filtro').onchange = function(){ renderRascunhos(window.__rasc||[]); };
 
 async function loadLog(){
   try {
